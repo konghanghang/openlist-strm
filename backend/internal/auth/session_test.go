@@ -40,3 +40,25 @@ func TestEnabledAndCredentials(t *testing.T) {
 		t.Fatal("credential check mismatch")
 	}
 }
+
+func TestGeneratedPasswordHash(t *testing.T) {
+	pw, err := GeneratePassword()
+	if err != nil || len(pw) != generatedPasswordLength {
+		t.Fatalf("password = %q, err = %v", pw, err)
+	}
+	hash, err := HashPassword(pw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !VerifyPassword(pw, hash) || VerifyPassword(pw+"x", hash) || VerifyPassword(pw, "garbage") {
+		t.Fatal("hash verification mismatch")
+	}
+
+	m := NewManagerWithHash([]byte("secret"), "admin", hash, time.Hour)
+	if !m.Enabled() || !m.UsesGeneratedPassword() || !m.CheckCredentials("admin", pw) || m.CheckCredentials("admin", "wrong") {
+		t.Fatal("hash-based manager credential check mismatch")
+	}
+	if Disabled().Enabled() || Disabled().CheckCredentials("", "") {
+		t.Fatal("disabled manager must reject everything")
+	}
+}

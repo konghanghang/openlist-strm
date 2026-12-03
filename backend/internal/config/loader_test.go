@@ -193,3 +193,31 @@ func TestNormalizeExtensions(t *testing.T) {
 		}
 	}
 }
+
+func TestWebAuthEnabledDefaultsToTrue(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	base := "server:\n  port: 8080\nalist:\n  url: \"http://a\"\n  token: \"t\"\n"
+
+	cfg, err := Load(write("default.yaml", base))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.Web.AuthEnabled {
+		t.Fatal("auth_enabled must default to true when web section is absent")
+	}
+
+	cfg, err = Load(write("off.yaml", base+"web:\n  auth_enabled: false\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Web.AuthEnabled {
+		t.Fatal("explicit auth_enabled: false must disable login")
+	}
+}

@@ -110,9 +110,15 @@ Path mappings are managed via the Web UI, not in the config file. See [config.ex
 
 ## Login
 
-When both `web.username` and `web.password` are non-empty, the Web UI requires login with those credentials; leave `web.password` empty to disable login. Password changes take effect after restart and invalidate existing sessions.
+The Web UI requires login by default. The username is `web.username` (`admin` if empty):
 
-> Upgrading: the config template ships with `admin` / `admin123`, so a login page will appear after upgrading — sign in with the credentials in your config file and change the default password. With login enabled and no `api.token`, only `/api/webhook` stays unauthenticated; scripts calling other APIs (e.g. `/api/generate`) need `api.token`.
+- With `web.password` set, that password is used
+- Without `web.password`, an initial password is generated on first start and printed once in the startup log (see `docker logs openlist-strm`); set `web.password` and restart to use your own
+- Set `web.auth_enabled: false` to disable login (the admin UI becomes unprotected)
+
+Password changes take effect after restart and invalidate existing sessions.
+
+> Upgrading: a login page will appear after upgrading. If your config already has `web.password` (e.g. the template default `admin123`), sign in with it and change it soon; otherwise find the generated initial password in the startup log. With login enabled and no `api.token`, only `/api/webhook` stays unauthenticated; scripts calling other APIs (e.g. `/api/generate`) need `api.token`.
 
 ## STRM Modes
 

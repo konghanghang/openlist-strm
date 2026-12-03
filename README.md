@@ -110,9 +110,15 @@ database:
 
 ## 登录
 
-`web.username` 与 `web.password` 均非空时，Web UI 需要登录，账号密码即配置文件中的这两项；`web.password` 留空则关闭登录。修改密码后重启生效，已登录的会话会失效。
+Web UI 默认需要登录，用户名为 `web.username`（留空为 `admin`）：
 
-> 从旧版本升级：配置模板默认带有 `admin` / `admin123`，升级后会出现登录页，请用配置文件中的账号登录并尽快修改默认密码。启用登录后，如未配置 `api.token`，只有 `/api/webhook` 保持免鉴权；用脚本直接调用其他接口（如 `/api/generate`）需要配置 `api.token`。
+- 配置了 `web.password`：使用该密码
+- 未配置 `web.password`：首次启动自动生成初始密码，打印在启动日志中（只打印一次，可用 `docker logs openlist-strm` 查看）；想换成自己的密码，在配置中设置 `web.password` 后重启
+- 设置 `web.auth_enabled: false` 可关闭登录（管理界面将无保护）
+
+修改密码后重启生效，已登录的会话会失效。
+
+> 从旧版本升级：升级后会出现登录页。配置里已有 `web.password`（如模板默认的 `admin123`）的，用该密码登录并尽快修改；否则到启动日志中查看自动生成的初始密码。启用登录后，如未配置 `api.token`，只有 `/api/webhook` 保持免鉴权；用脚本直接调用其他接口（如 `/api/generate`）需要配置 `api.token`。
 
 ## STRM 模式
 

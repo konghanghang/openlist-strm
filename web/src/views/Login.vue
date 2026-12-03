@@ -35,6 +35,8 @@
           />
         </el-form-item>
 
+        <p v-if="authState.generatedPassword" class="login-hint">初始密码见服务启动日志</p>
+
         <el-alert v-if="errorMessage" :title="errorMessage" type="error" :closable="false" show-icon class="login-error" />
 
         <el-button type="primary" size="large" class="login-submit" :loading="submitting" native-type="submit">
@@ -49,7 +51,7 @@
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { User, Lock } from '@element-plus/icons-vue'
-import { login, safeRedirect } from '../auth'
+import { authState, login, safeRedirect } from '../auth'
 
 const route = useRoute()
 const router = useRouter()
@@ -150,6 +152,12 @@ const handleSubmit = async () => {
 .mark i:nth-child(1) { height: 10px; background: #0F9D8A; }
 .mark i:nth-child(2) { height: 18px; background: #7A5AF8; }
 .mark i:nth-child(3) { height: 13px; background: #D9850F; }
+
+.login-hint {
+  margin: -6px 0 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
 
 .login-error {
   margin-bottom: 18px;

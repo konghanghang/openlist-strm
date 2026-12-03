@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -162,31 +160,37 @@ func shutdown(httpServer *http.Server, sched *scheduler.Scheduler) {
 // sessionTTL Web UI 登录会话有效期
 const sessionTTL = 7 * 24 * time.Hour
 
-// newAuthManager 读取或生成会话签名密钥并创建登录管理器，同时输出鉴权相关的启动提示
+// newAuthManager 按配置初始化登录，并输出登录状态、初始密码与安全提示
 func newAuthManager(cfg *config.Config, db *storage.DB) (*auth.Manager, error) {
-	secret, err := db.GetOrCreateSetting("session_secret", func() (string, error) {
-		buf := make([]byte, 32)
-		if _, err := rand.Read(buf); err != nil {
-			return "", err
-		}
-		return hex.EncodeToString(buf), nil
+	res, err := auth.Setup(db, auth.Options{
+		Enabled:  cfg.Web.AuthEnabled,
+		Username: cfg.Web.Username,
+		Password: cfg.Web.Password,
+		TTL:      sessionTTL,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to load session secret: %w", err)
+		return nil, err
 	}
 
-	mgr := auth.NewManager([]byte(secret), cfg.Web.Username, cfg.Web.Password, sessionTTL)
-	if !mgr.Enabled() {
-		logger.Warn.Println("Web UI login is DISABLED (web.username or web.password is empty)")
-		return mgr, nil
+	if !res.Manager.Enabled() {
+		logger.Warn.Println("Web UI login is DISABLED (web.auth_enabled: false), the admin UI is unprotected")
+		return res.Manager, nil
 	}
 
-	logger.Info.Printf("Web UI login enabled for user: %s", cfg.Web.Username)
-	if cfg.Web.Password == "admin123" {
+	logger.Info.Printf("Web UI login enabled for user: %s", res.Username)
+	switch {
+	case res.GeneratedPassword != "":
+		logger.Warn.Println("============================================================")
+		logger.Warn.Printf("  Initial Web UI password for %s: %s", res.Username, res.GeneratedPassword)
+		logger.Warn.Println("  It is shown only once. Set web.password in config.yaml to use your own.")
+		logger.Warn.Println("============================================================")
+	case res.UsingGenerated:
+		logger.Info.Println("Using the auto-generated initial password (printed on first start); set web.password in config.yaml to change it")
+	case cfg.Web.Password == "admin123":
 		logger.Warn.Println("Web UI is using the default password admin123, please change web.password")
 	}
 	if cfg.API.Token == "" {
 		logger.Warn.Println("api.token is empty: /api/webhook accepts unauthenticated requests, other APIs require login; set api.token for external callers")
 	}
-	return mgr, nil
+	return res.Manager, nil
 }

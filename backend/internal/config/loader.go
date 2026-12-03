@@ -25,6 +25,8 @@ func LoadWithSource(configPath string) (*Config, string, error) {
 
 func loadConfig(configPath string) (*Config, string, error) {
 	v := viper.New()
+	// 登录默认开启，只有显式配置 false 才关闭
+	v.SetDefault("web.auth_enabled", true)
 
 	resolvedPath, err := resolveConfigPath(configPath)
 	if err != nil {

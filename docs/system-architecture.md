@@ -56,7 +56,8 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 当前稳定事实：
 
 - 路径映射不再从 YAML 读取，而是由 Web UI 写入 SQLite
-- `web.username` 与 `web.password` 均非空时启用 Web UI 登录（单管理员），`web.password` 为空则关闭登录
+- Web UI 登录（单管理员）由 `web.auth_enabled` 控制，未配置时默认开启，显式设为 `false` 才关闭；`web.username` 为空时为 `admin`
+- `web.password` 非空时使用配置密码；为空时首次启动自动生成 20 位随机初始密码，仅将加盐哈希存入 `settings` 表（`admin_password_hash`），明文只在生成当次的启动日志中打印一次
 - `media_server` 配置用于任务完成后的 Emby/Jellyfin 通知
 - 配置 `log.file` 后，标准库 `log` 与 `logger` 输出都会写入该文件，并按 `max_size`（MB）/`max_backups` 轮转
 
@@ -154,7 +155,8 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
   - 未配置 `api.token`：未启用登录时全部放行；启用登录时仅 `/api/webhook` 免鉴权
 - 登录接口：`POST /api/auth/login`、`POST /api/auth/logout`、`GET /api/auth/status`
   - 会话为无状态签名凭证，存于 `HttpOnly`、`SameSite=Lax` Cookie `openlist-strm_session`，有效期 7 天；HTTPS 或 `X-Forwarded-Proto: https` 时附加 `Secure`
-  - 签名密钥首次启动时生成并存入 `settings` 表，并与账号密码共同派生，修改密码后旧会话失效
+  - 签名密钥首次启动时生成并存入 `settings` 表，并与用户名及当前凭证共同派生，修改密码后旧会话失效
+  - `GET /api/auth/status` 的 `generated_password` 表示正在使用自动生成的初始密码，登录页据此提示查看启动日志
   - 登录失败固定延迟 1 秒并记录日志
 - Web UI：启用登录时由路由守卫跳转 `/login`，接口返回 401 时回到登录页；未启用登录时通过右上角钥匙图标把 API Token 存入浏览器 `localStorage`
 

@@ -58,9 +58,11 @@ type APIConfig struct {
 
 // WebConfig represents Web UI configuration
 type WebConfig struct {
-	Enabled  bool   `mapstructure:"enabled"`
-	Username string `mapstructure:"username"`
-	Password string `mapstructure:"password"`
+	Enabled bool `mapstructure:"enabled"`
+	// AuthEnabled 是否要求登录，未配置时默认 true；Password 为空时使用自动生成的初始密码
+	AuthEnabled bool   `mapstructure:"auth_enabled"`
+	Username    string `mapstructure:"username"`
+	Password    string `mapstructure:"password"`
 }
 
 // LogConfig represents logging configuration

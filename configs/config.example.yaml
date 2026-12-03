@@ -28,10 +28,13 @@ api:
 # Web UI configuration
 web:
   enabled: true
-  # Web UI 登录账号；username 与 password 均非空时启用登录，password 留空则关闭登录
-  # 请务必修改默认密码；修改后重启生效，已登录的会话会失效
+  # Web UI 登录，默认开启；设为 false 关闭登录（管理界面将无保护）
+  auth_enabled: true
+  # 登录账号；username 留空为 admin
+  # password 留空时，首次启动自动生成初始密码并打印在启动日志中（只打印一次）
+  # 修改后重启生效，已登录的会话会失效
   username: "admin"
-  password: "admin123"
+  password: ""
 
 # Logging configuration
 log:

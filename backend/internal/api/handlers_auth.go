@@ -24,6 +24,8 @@ type AuthStatusResponse struct {
 	AuthEnabled   bool   `json:"auth_enabled"`
 	Authenticated bool   `json:"authenticated"`
 	Username      string `json:"username,omitempty"`
+	// GeneratedPassword 是否使用自动生成的初始密码（密码只在服务启动日志中打印）
+	GeneratedPassword bool `json:"generated_password,omitempty"`
 }
 
 // handleLogin 校验管理员账号密码并下发会话 Cookie
@@ -61,7 +63,7 @@ func (s *Server) handleLogout(c *gin.Context) {
 
 // handleAuthStatus 返回是否启用登录以及当前请求是否已登录
 func (s *Server) handleAuthStatus(c *gin.Context) {
-	resp := AuthStatusResponse{AuthEnabled: s.auth.Enabled()}
+	resp := AuthStatusResponse{AuthEnabled: s.auth.Enabled(), GeneratedPassword: s.auth.UsesGeneratedPassword()}
 	if s.hasValidSession(c) {
 		resp.Authenticated = true
 		resp.Username = s.auth.Username()

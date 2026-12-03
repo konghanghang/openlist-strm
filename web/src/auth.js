@@ -6,7 +6,8 @@ export const authState = reactive({
   loaded: false,
   enabled: false,
   authenticated: false,
-  username: ''
+  username: '',
+  generatedPassword: false
 })
 
 const applyStatus = (data) => {
@@ -14,6 +15,7 @@ const applyStatus = (data) => {
   authState.enabled = !!data.auth_enabled
   authState.authenticated = !!data.authenticated
   authState.username = data.username || ''
+  authState.generatedPassword = !!data.generated_password
 }
 
 export const refreshAuthStatus = async () => {

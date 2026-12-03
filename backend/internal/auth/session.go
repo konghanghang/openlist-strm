@@ -18,25 +18,59 @@ const CookieName = "openlist-strm_session"
 // Manager 管理单个管理员账号的登录校验与无状态会话签名
 type Manager struct {
 	username string
-	password string
+	verify   func(password string) bool
 	key      []byte
 	ttl      time.Duration
+	// generated 是否使用自动生成的初始密码
+	generated bool
 }
 
-// NewManager 创建会话管理器；签名密钥由持久化 secret 与账号密码共同派生，修改密码后旧会话自动失效
+// NewManager 使用配置文件中的明文密码创建会话管理器；密码为空时视为未启用
 func NewManager(secret []byte, username, password string, ttl time.Duration) *Manager {
+	if username == "" || password == "" {
+		return Disabled()
+	}
+	verify := func(input string) bool {
+		return subtle.ConstantTimeCompare([]byte(input), []byte(password)) == 1
+	}
+	return newManager(secret, username, password, verify, ttl)
+}
+
+// NewManagerWithHash 使用 HashPassword 生成的哈希创建会话管理器，用于自动生成的初始密码
+func NewManagerWithHash(secret []byte, username, passwordHash string, ttl time.Duration) *Manager {
+	if username == "" || passwordHash == "" {
+		return Disabled()
+	}
+	verify := func(input string) bool { return VerifyPassword(input, passwordHash) }
+	m := newManager(secret, username, passwordHash, verify, ttl)
+	m.generated = true
+	return m
+}
+
+// UsesGeneratedPassword 是否使用自动生成的初始密码，登录页据此提示查看启动日志
+func (m *Manager) UsesGeneratedPassword() bool {
+	return m.Enabled() && m.generated
+}
+
+// Disabled 返回未启用登录的管理器
+func Disabled() *Manager {
+	return &Manager{}
+}
+
+// newManager 签名密钥由持久化 secret、用户名与当前凭证共同派生，修改密码后旧会话自动失效
+func newManager(secret []byte, username, credential string, verify func(string) bool, ttl time.Duration) *Manager {
 	h := sha256.New()
 	h.Write(secret)
 	h.Write([]byte{0})
 	h.Write([]byte(username))
 	h.Write([]byte{0})
-	h.Write([]byte(password))
-	return &Manager{username: username, password: password, key: h.Sum(nil), ttl: ttl}
+	h.Write([]byte(credential))
+	return &Manager{username: username, verify: verify, key: h.Sum(nil), ttl: ttl}
 }
 
-// Enabled 账号与密码均非空时启用登录
+// Enabled 是否启用登录
 func (m *Manager) Enabled() bool {
-	return m != nil && m.username != "" && m.password != ""
+	return m != nil && m.verify != nil
 }
 
 // Username 返回管理员用户名
@@ -49,10 +83,13 @@ func (m *Manager) TTL() time.Duration {
 	return m.ttl
 }
 
-// CheckCredentials 以常量时间比较用户名与密码
+// CheckCredentials 以常量时间比较用户名，并校验密码
 func (m *Manager) CheckCredentials(username, password string) bool {
+	if !m.Enabled() {
+		return false
+	}
 	userOK := subtle.ConstantTimeCompare([]byte(username), []byte(m.username)) == 1
-	passOK := subtle.ConstantTimeCompare([]byte(password), []byte(m.password)) == 1
+	passOK := m.verify(password)
 	return userOK && passOK
 }
 
