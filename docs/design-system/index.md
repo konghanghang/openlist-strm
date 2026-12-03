@@ -172,12 +172,20 @@ Element Plus 通过 `--el-color-*`、`--el-text-color-*`、`--el-border-color*` 
 - `element-plus-theme.css`：`:root` 变量、Element Plus 变量对齐、跨页组件覆盖（卡片、表格、标签、对话框、焦点、减少动效）。不带 `:deep`。
 - 页面 scoped：页面独有布局（映射行、读数条、媒体库卡片）。
 
-### 9.2 :deep 与 Teleport
+### 9.2 按需引入与分包
+
+- Element Plus 组件与 `v-loading` 指令由 `unplugin-vue-components` 按需引入（含样式），禁止回退到 `app.use(ElementPlus)` 整包注册。
+- 图标在各文件内从 `@element-plus/icons-vue` 显式引入，不做全局注册。
+- 只通过 JS 调用的组件（`ElMessage`、`ElMessageBox`）样式在 `main.js` 手动引入；新增此类调用时同步补样式。
+- 页面路由一律懒加载（`() => import(...)`），构建不应出现超过 500 kB 的 chunk 警告。
+- 主题变量写在 `html:root`，优先级高于 Element Plus 的 `:root`，避免按需加载的组件样式后插入时覆盖。
+
+### 9.3 :deep 与 Teleport
 
 - scoped 无法穿透 Element Plus 内部 DOM 时用 `:deep(.el-xxx)`；所有页都需要的覆盖应搬去公共样式。
 - Teleport 出去的弹出层（`el-dropdown`、`el-tooltip`）`:deep` 不生效，用同文件内非 scoped `<style>` 块或 `popper-class`。
 
-### 9.3 Element Plus 选择器优先级
+### 9.4 Element Plus 选择器优先级
 
 Element Plus 内部用 `.el-table .el-table__cell`（0,2,0），覆盖时写 `.el-table td.el-table__cell` 这类更具体的选择器；能用 `--el-*` 变量解决的优先用变量。
 

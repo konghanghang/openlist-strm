@@ -1,31 +1,27 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import Dashboard from '../views/Dashboard.vue'
-import Tasks from '../views/Tasks.vue'
-import Configs from '../views/Configs.vue'
-import Login from '../views/Login.vue'
 import { authState, refreshAuthStatus, safeRedirect } from '../auth'
 
 const routes = [
   {
     path: '/login',
     name: 'Login',
-    component: Login,
+    component: () => import('../views/Login.vue'),
     meta: { public: true }
   },
   {
     path: '/',
     name: 'Dashboard',
-    component: Dashboard
+    component: () => import('../views/Dashboard.vue')
   },
   {
     path: '/tasks',
     name: 'Tasks',
-    component: Tasks
+    component: () => import('../views/Tasks.vue')
   },
   {
     path: '/configs',
     name: 'Configs',
-    component: Configs
+    component: () => import('../views/Configs.vue')
   }
 ]
 

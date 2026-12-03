@@ -118,6 +118,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import { Refresh } from '@element-plus/icons-vue'
 import api from '../api'
 import TaskFileStats from '../components/TaskFileStats.vue'
 import { useAutoRefresh } from '../composables/useAutoRefresh'

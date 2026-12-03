@@ -7,7 +7,8 @@
  * - 文字色（--text、--muted、语义色）在 --panel 与 --bg 上对比度均 ≥ 4.5
  */
 
-:root {
+/* html:root 高于 Element Plus 的 :root，避免按需加载的组件样式后插入时覆盖主题变量 */
+html:root {
   /* 表面与文字 */
   --bg: #F5F6FA;
   --panel: #FFFFFF;
