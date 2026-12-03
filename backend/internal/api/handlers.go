@@ -22,7 +22,7 @@ import (
 // GenerateRequest represents a generate request
 type GenerateRequest struct {
 	Path string `json:"path"` // Optional, if empty, run all mappings
-	Mode string `json:"mode"` // Optional, default to incremental
+	Mode string `json:"mode"` // 可选，为空时各映射使用自身配置的模式
 }
 
 // GenerateResponse represents a generate response
@@ -82,13 +82,8 @@ func (s *Server) handleGenerate(c *gin.Context) {
 		return
 	}
 
-	// Default mode
-	if req.Mode == "" {
-		req.Mode = "incremental"
-	}
-
-	// Validate mode
-	if req.Mode != "incremental" && req.Mode != "full" {
+	// mode 为空时各映射按自身配置的模式执行
+	if req.Mode != "" && req.Mode != "incremental" && req.Mode != "full" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error": "mode must be 'incremental' or 'full'",
 		})

@@ -58,3 +58,37 @@ func TestRunAllCreatesTaskPerMappingWithModeOverride(t *testing.T) {
 		}
 	}
 }
+
+func TestRunAllWithoutModeKeepsMappingMode(t *testing.T) {
+	dir := t.TempDir()
+	db, err := storage.New(filepath.Join(dir, "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+
+	for name, mode := range map[string]string{"inc": "incremental", "full": "full"} {
+		if err := db.CreateMapping(&storage.Mapping{
+			Name: name, Source: "/" + name, Target: filepath.Join(dir, name),
+			Extensions: "mkv", Mode: mode, STRMMode: "alist_path", Enabled: true,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	s := New(&config.Config{}, nil, strm.NewGenerator(emptyAlist{}), db)
+	if err := s.RunAll(context.Background(), ""); err != nil {
+		t.Fatal(err)
+	}
+
+	tasks, err := db.ListTasks(10, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range tasks {
+		want := map[string]string{"inc": "incremental", "full": "full"}[task.ConfigName]
+		if task.Mode != want {
+			t.Errorf("task %s mode = %s, want %s", task.ConfigName, task.Mode, want)
+		}
+	}
+}

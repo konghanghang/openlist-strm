@@ -760,9 +760,7 @@ const handleGenerateAll = async () => {
   generating.value = true
 
   try {
-    const result = await api.generate({
-      mode: 'incremental'
-    })
+    const result = await api.generate({})
     ElMessage.success(`任务已启动：${result.task_id}`)
   } catch (error) {
     console.error('Failed to start tasks:', error)
