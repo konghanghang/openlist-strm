@@ -107,10 +107,11 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 当前稳定事实：
 
 - 先完成 Alist 递归扫描，扫描失败时不改动目标目录
-- `full` 模式覆盖写入全部 `.strm`，再删除源端已不存在的 `.strm` 并清理因此变空的子目录；`.nfo`、海报等非 `.strm` 文件保留，删除数计入 `files_deleted`
+- 映射可配置 `download_extensions`：命中的文件不生成 STRM，而是经 Alist 直链下载到目标目录同名路径（先写临时文件再改名，不携带 Alist Token），计入 `files_downloaded`；与媒体扩展名重叠时 API 返回 `400`
+- `full` 模式覆盖写入全部 `.strm` 和下载文件，再删除源端已不存在的 `.strm` 与 `download_extensions` 类文件，并清理因此变空的子目录；其他本地文件（如刮削生成但未配置为下载扩展名的 nfo、海报）保留，删除数计入 `files_deleted`。注意：配置为下载扩展名的本地文件若在源端不存在，会被视为失效删除
 - `incremental` 模式下，目标 `.strm` 已存在则直接跳过，不删除失效 `.strm`（PRD 2.1.3 的增量删除尚未实现）
 - 扩展名匹配不区分大小写；API 写入和执行时都会去掉空格与前导点、转小写并去重，规范化后为空时创建/更新返回 `400`
-- 同名不同扩展名文件会按扩展优先级去重
+- 同名不同扩展名的媒体文件会按扩展优先级去重；下载类文件不参与去重
 
 ### 3.5 调度器
 
@@ -186,6 +187,7 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 - Alist 源路径
 - STRM 目标路径
 - 扩展名列表
+- 直接下载扩展名列表
 - 并发数
 - 更新模式
 - STRM 模式
@@ -206,6 +208,7 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 - `files_created`
 - `files_deleted`
 - `files_skipped`
+- `files_downloaded`
 - `errors`
 - `started_at`
 - `completed_at`
@@ -221,7 +224,7 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 3. 调度器定位目标映射
 4. 生成器扫描 Alist 并写入 `.strm`
 5. 调度器更新任务记录
-6. 如有文件新增或删除，则通知 Emby/Jellyfin 扫描库
+6. 如有文件新增、下载或删除，则通知 Emby/Jellyfin 扫描库
 
 ### 5.2 Cron 自动执行链路
 

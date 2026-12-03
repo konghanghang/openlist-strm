@@ -3,6 +3,7 @@ package strm
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -23,6 +24,11 @@ func (f *fakeAlist) ListFilesRecursive(context.Context, string, []string, bool) 
 
 func (f *fakeAlist) GetFileURL(_ context.Context, p string) (string, error) {
 	return "http://x" + p, nil
+}
+
+func (f *fakeAlist) DownloadFile(_ context.Context, p string, w io.Writer) error {
+	_, err := io.WriteString(w, "content:"+p)
+	return err
 }
 
 func writeFile(t *testing.T, path string) {
@@ -98,5 +104,58 @@ func TestGenerateIncrementalKeepsStaleSTRM(t *testing.T) {
 	}
 	if res.FilesDeleted != 0 || !exists(stale) {
 		t.Fatal("incremental mode must not delete files")
+	}
+}
+
+func TestGenerateDownloadsFilesWithoutDedup(t *testing.T) {
+	target := t.TempDir()
+	existing := filepath.Join(target, "a", "poster.jpg")
+	writeFile(t, existing)
+
+	g := NewGenerator(&fakeAlist{files: []alist.FileItem{
+		{Name: "movie.mkv", Path: "/media/a/movie.mkv"},
+		{Name: "movie.nfo", Path: "/media/a/movie.nfo"},
+		{Name: "poster.jpg", Path: "/media/a/poster.jpg"},
+	}})
+	res, err := g.Generate(context.Background(), GenerateOptions{
+		SourcePath: "/media", TargetPath: target, Mode: "incremental", STRMMode: "alist_path",
+		Extensions: []string{"mkv"}, DownloadExtensions: []string{"nfo", "jpg"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.FilesCreated != 1 || res.FilesDownloaded != 1 || res.FilesSkipped != 1 {
+		t.Fatalf("created=%d downloaded=%d skipped=%d, want 1/1/1", res.FilesCreated, res.FilesDownloaded, res.FilesSkipped)
+	}
+	data, err := os.ReadFile(filepath.Join(target, "a", "movie.nfo"))
+	if err != nil || string(data) != "content:/media/a/movie.nfo" {
+		t.Fatalf("nfo content = %q, err = %v", data, err)
+	}
+	if !exists(filepath.Join(target, "a", "movie.strm")) {
+		t.Fatal("media STRM must still be generated next to same-name nfo")
+	}
+}
+
+func TestGenerateFullRemovesStaleDownloads(t *testing.T) {
+	target := t.TempDir()
+	staleNfo := filepath.Join(target, "old.nfo")
+	other := filepath.Join(target, "keep.txt")
+	for _, p := range []string{staleNfo, other} {
+		writeFile(t, p)
+	}
+
+	g := NewGenerator(&fakeAlist{files: []alist.FileItem{{Name: "new.nfo", Path: "/media/new.nfo"}}})
+	res, err := g.Generate(context.Background(), GenerateOptions{
+		SourcePath: "/media", TargetPath: target, Mode: "full", STRMMode: "alist_path",
+		Extensions: []string{"mkv"}, DownloadExtensions: []string{"nfo"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.FilesDownloaded != 1 || res.FilesDeleted != 1 {
+		t.Fatalf("downloaded=%d deleted=%d, want 1/1", res.FilesDownloaded, res.FilesDeleted)
+	}
+	if exists(staleNfo) || !exists(other) || !exists(filepath.Join(target, "new.nfo")) {
+		t.Fatal("only stale download-extension files should be removed")
 	}
 }

@@ -46,6 +46,12 @@
           </template>
         </el-table-column>
 
+        <el-table-column prop="download_extensions" label="直接下载" min-width="110" show-overflow-tooltip>
+          <template #default="scope">
+            <el-text size="small">{{ scope.row.download_extensions?.length ? scope.row.download_extensions.join(', ') : '-' }}</el-text>
+          </template>
+        </el-table-column>
+
         <el-table-column prop="mode" label="更新模式" width="100">
           <template #default="scope">
             <el-tag :type="scope.row.mode === 'full' ? 'warning' : ''" size="small">
@@ -176,6 +182,24 @@
           </div>
         </el-form-item>
 
+        <el-form-item label="直接下载" prop="download_extensions">
+          <el-select
+            v-model="formData.download_extensions"
+            multiple
+            filterable
+            allow-create
+            default-first-option
+            placeholder="下载到本地的扩展名（如 nfo / jpg / srt）"
+            style="width: 100%"
+          >
+            <el-option label="nfo" value="nfo" />
+            <el-option label="jpg" value="jpg" />
+            <el-option label="png" value="png" />
+            <el-option label="srt" value="srt" />
+            <el-option label="ass" value="ass" />
+          </el-select>
+        </el-form-item>
+
         <el-form-item label="并发数" prop="concurrent">
           <el-input-number v-model="formData.concurrent" :min="1" :max="20" style="width: 100%" />
           <div class="cron-hint">
@@ -186,7 +210,7 @@
         <el-form-item label="更新模式" prop="mode">
           <el-radio-group v-model="formData.mode">
             <el-radio value="incremental">增量模式（只处理新增文件）</el-radio>
-            <el-radio value="full">全量模式（清空后重新生成）</el-radio>
+            <el-radio value="full">全量模式（重新生成并清理失效文件）</el-radio>
           </el-radio-group>
         </el-form-item>
 
@@ -365,6 +389,7 @@ const formData = reactive({
   source: '',
   target: '',
   extensions: ['mp4', 'mkv', 'avi', 'mov'],
+  download_extensions: [],
   concurrent: 3,
   mode: 'incremental',
   strm_mode: 'alist_path',
@@ -385,6 +410,14 @@ const cronMonthlyTime = ref('02:00')
 const nextRunTimes = ref([])
 const previewError = ref('')
 
+// 同一扩展名不能既生成 STRM 又直接下载（大小写、前导点不敏感）
+const normalizeExt = (e) => String(e).trim().replace(/^\.+/, '').toLowerCase()
+const validateDownloadExtensions = (rule, value, callback) => {
+  const media = new Set((formData.extensions || []).map(normalizeExt))
+  const dup = (value || []).map(normalizeExt).find(e => media.has(e))
+  callback(dup ? new Error(`${dup} 已在媒体扩展名中`) : undefined)
+}
+
 const formRules = {
   name: [
     { required: true, message: '请输入配置名称', trigger: 'blur' }
@@ -397,6 +430,9 @@ const formRules = {
   ],
   extensions: [
     { required: true, type: 'array', min: 1, message: '请至少选择一个扩展名', trigger: 'change' }
+  ],
+  download_extensions: [
+    { validator: validateDownloadExtensions, trigger: 'change' }
   ],
   concurrent: [
     { required: true, type: 'number', min: 1, max: 20, message: '并发数必须在 1-20 之间', trigger: 'change' }
@@ -435,6 +471,7 @@ const showEditDialog = (config) => {
   formData.source = config.source
   formData.target = config.target
   formData.extensions = config.extensions || ['mp4', 'mkv', 'avi', 'mov']
+  formData.download_extensions = config.download_extensions || []
   formData.concurrent = config.concurrent || 10
   formData.mode = config.mode
   formData.strm_mode = config.strm_mode || 'alist_path'
@@ -600,6 +637,7 @@ const resetForm = () => {
   formData.source = ''
   formData.target = ''
   formData.extensions = ['mp4', 'mkv', 'avi', 'mov']
+  formData.download_extensions = []
   formData.concurrent = 3
   formData.mode = 'incremental'
   formData.strm_mode = 'alist_path'
@@ -641,6 +679,7 @@ const handleSubmit = async () => {
       source: formData.source,
       target: formData.target,
       extensions: formData.extensions,
+      download_extensions: formData.download_extensions,
       concurrent: formData.concurrent,
       mode: formData.mode,
       strm_mode: formData.strm_mode,

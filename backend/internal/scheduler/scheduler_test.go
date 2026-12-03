@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"context"
+	"io"
 	"path/filepath"
 	"testing"
 
@@ -18,7 +19,8 @@ func (emptyAlist) Ping(context.Context) error { return nil }
 func (emptyAlist) ListFilesRecursive(context.Context, string, []string, bool) ([]alist.FileItem, error) {
 	return nil, nil
 }
-func (emptyAlist) GetFileURL(context.Context, string) (string, error) { return "", nil }
+func (emptyAlist) GetFileURL(context.Context, string) (string, error)    { return "", nil }
+func (emptyAlist) DownloadFile(context.Context, string, io.Writer) error { return nil }
 
 func TestRunAllCreatesTaskPerMappingWithModeOverride(t *testing.T) {
 	dir := t.TempDir()

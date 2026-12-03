@@ -1,6 +1,7 @@
 package alist
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -511,5 +512,35 @@ func TestNormalizeTimeout(t *testing.T) {
 	}
 	if got := normalizeTimeout(30 * time.Second); got != 30*time.Second {
 		t.Errorf("normalizeTimeout(30s) = %v, want 30s", got)
+	}
+}
+
+func TestClient_DownloadFile(t *testing.T) {
+	var server *httptest.Server
+	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/fs/get":
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"code": 200,
+				"data": map[string]interface{}{"name": "movie.nfo", "raw_url": server.URL + "/raw/movie.nfo"},
+			})
+		case "/raw/movie.nfo":
+			if r.Header.Get("Authorization") != "" {
+				t.Error("download request must not carry Alist token")
+			}
+			_, _ = w.Write([]byte("<movie/>"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	client := NewClient(server.URL, "token", false, 5)
+	var buf bytes.Buffer
+	if err := client.DownloadFile(context.Background(), "/media/movie.nfo", &buf); err != nil {
+		t.Fatal(err)
+	}
+	if buf.String() != "<movie/>" {
+		t.Fatalf("content = %q", buf.String())
 	}
 }

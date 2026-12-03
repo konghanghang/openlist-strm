@@ -18,36 +18,38 @@ type File struct {
 
 // Task represents a task execution record
 type Task struct {
-	ID           uint   `gorm:"primarykey"`
-	TaskID       string `gorm:"uniqueIndex;not null"`
-	ConfigName   string `gorm:"index"`
-	Mode         string // incremental or full
-	Status       string `gorm:"index"` // running, completed, failed
-	FilesCreated int
-	FilesDeleted int
-	FilesSkipped int
-	Errors       string `gorm:"type:text"`
-	StartedAt    time.Time
-	CompletedAt  *time.Time
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	ID              uint   `gorm:"primarykey"`
+	TaskID          string `gorm:"uniqueIndex;not null"`
+	ConfigName      string `gorm:"index"`
+	Mode            string // incremental or full
+	Status          string `gorm:"index"` // running, completed, failed
+	FilesCreated    int
+	FilesDeleted    int
+	FilesSkipped    int
+	FilesDownloaded int    // 直接下载到本地的文件数
+	Errors          string `gorm:"type:text"`
+	StartedAt       time.Time
+	CompletedAt     *time.Time
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 // Mapping represents a path mapping configuration (all-in-one)
 type Mapping struct {
-	ID           uint   `gorm:"primarykey"`
-	Name         string `gorm:"uniqueIndex;not null"`                // 配置名称
-	Source       string `gorm:"not null"`                            // Alist 源路径
-	Target       string `gorm:"not null"`                            // STRM 目标路径
-	Extensions   string `gorm:"default:mp4,mkv,avi"`                 // 媒体扩展名，逗号分隔
-	Concurrent   int    `gorm:"default:10"`                          // 并发数
-	Mode         string `gorm:"default:incremental"`                 // incremental or full
-	STRMMode     string `gorm:"column:strm_mode;default:alist_path"` // alist_path or http_url
-	ForceRefresh bool   `gorm:"default:false"`                       // 是否强制刷新 Alist 缓存
-	Enabled      bool   `gorm:"default:true"`                        // 是否启用
-	CronExpr     string `gorm:"default:"`                            // Cron 表达式，为空则不启用定时
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	ID                 uint   `gorm:"primarykey"`
+	Name               string `gorm:"uniqueIndex;not null"`                // 配置名称
+	Source             string `gorm:"not null"`                            // Alist 源路径
+	Target             string `gorm:"not null"`                            // STRM 目标路径
+	Extensions         string `gorm:"default:mp4,mkv,avi"`                 // 媒体扩展名，逗号分隔
+	DownloadExtensions string `gorm:"default:"`                            // 直接下载到本地的扩展名，逗号分隔，为空则不下载
+	Concurrent         int    `gorm:"default:10"`                          // 并发数
+	Mode               string `gorm:"default:incremental"`                 // incremental or full
+	STRMMode           string `gorm:"column:strm_mode;default:alist_path"` // alist_path or http_url
+	ForceRefresh       bool   `gorm:"default:false"`                       // 是否强制刷新 Alist 缓存
+	Enabled            bool   `gorm:"default:true"`                        // 是否启用
+	CronExpr           string `gorm:"default:"`                            // Cron 表达式，为空则不启用定时
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 // User represents a user account

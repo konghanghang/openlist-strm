@@ -3,6 +3,7 @@ package strm
 import (
 	"context"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ type AlistClient interface {
 	Ping(ctx context.Context) error
 	ListFilesRecursive(ctx context.Context, dirPath string, extensions []string, refresh bool) ([]alist.FileItem, error)
 	GetFileURL(ctx context.Context, filePath string) (string, error)
+	DownloadFile(ctx context.Context, filePath string, w io.Writer) error
 }
 
 // Generator generates STRM files
@@ -34,21 +36,23 @@ func NewGenerator(alistClient AlistClient) *Generator {
 
 // GenerateOptions represents options for generating STRM files
 type GenerateOptions struct {
-	SourcePath   string
-	TargetPath   string
-	Extensions   []string
-	Concurrent   int    // concurrent for this task
-	Mode         string // incremental or full
-	STRMMode     string // alist_path or http_url
-	ForceRefresh bool   // force refresh Alist cache
+	SourcePath         string
+	TargetPath         string
+	Extensions         []string
+	DownloadExtensions []string // 直接下载到本地的扩展名，不生成 STRM
+	Concurrent         int      // concurrent for this task
+	Mode               string   // incremental or full
+	STRMMode           string   // alist_path or http_url
+	ForceRefresh       bool     // force refresh Alist cache
 }
 
 // GenerateResult represents the result of generation
 type GenerateResult struct {
-	FilesCreated int
-	FilesDeleted int
-	FilesSkipped int
-	Errors       []error
+	FilesCreated    int
+	FilesDeleted    int
+	FilesSkipped    int
+	FilesDownloaded int
+	Errors          []error
 }
 
 // Generate generates STRM files for a directory
@@ -70,90 +74,186 @@ func (g *Generator) Generate(ctx context.Context, opts GenerateOptions) (*Genera
 	if opts.ForceRefresh {
 		refreshMsg = " (force refresh)"
 	}
-	log.Printf("[TraceID: %s] Scanning source directory: %s%s", traceID, opts.SourcePath, refreshMsg)
-	files, err := g.alistClient.ListFilesRecursive(ctx, opts.SourcePath, opts.Extensions, opts.ForceRefresh)
+	log.Printf("[TraceID: %s] Scanning source directory: %s%s, download_extensions=%v",
+		traceID, opts.SourcePath, refreshMsg, opts.DownloadExtensions)
+	scanExts := append(append([]string{}, opts.Extensions...), opts.DownloadExtensions...)
+	files, err := g.alistClient.ListFilesRecursive(ctx, opts.SourcePath, scanExts, opts.ForceRefresh)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list files: %w", err)
 	}
 
-	log.Printf("[TraceID: %s] Found %d video files to process", traceID, len(files))
+	// 下载类文件不参与同名去重，否则 movie.nfo 会与 movie.mkv 互相挤掉
+	mediaFiles, downloadFiles := splitByExtensions(files, opts.DownloadExtensions)
+	log.Printf("[TraceID: %s] Found %d media files and %d download files", traceID, len(mediaFiles), len(downloadFiles))
 
-	// Deduplicate files by priority (when same filename with different extensions)
-	files = deduplicateFilesByPriority(files, traceID)
-	log.Printf("[TraceID: %s] After deduplication: %d files to process", traceID, len(files))
+	mediaFiles = deduplicateFilesByPriority(mediaFiles, traceID)
+	log.Printf("[TraceID: %s] After deduplication: %d media files to process", traceID, len(mediaFiles))
 
-	// Validate concurrent value
-	concurrent := opts.Concurrent
-	if concurrent <= 0 {
-		concurrent = 10 // Default to 10
+	jobs := make([]job, 0, len(mediaFiles)+len(downloadFiles))
+	for _, f := range mediaFiles {
+		jobs = append(jobs, job{file: f, localPath: strmPathFor(f, opts)})
+	}
+	for _, f := range downloadFiles {
+		jobs = append(jobs, job{file: f, localPath: localPathFor(f, opts), download: true})
 	}
 
-	// Generate STRM files concurrently
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, concurrent)
-	mu := &sync.Mutex{}
-
-	for _, file := range files {
-		if ctx.Err() != nil {
-			break
-		}
-
-		wg.Add(1)
-		sem <- struct{}{} // Acquire semaphore
-
-		go func(f alist.FileItem) {
-			defer wg.Done()
-			defer func() { <-sem }() // Release semaphore
-
-			// Generate STRM file
-			created, err := g.generateSTRMFile(ctx, f, opts)
-			if err != nil {
-				mu.Lock()
-				result.Errors = append(result.Errors, err)
-				mu.Unlock()
-				log.Printf("[TraceID: %s] ❌ ERROR: %s -> %v", traceID, f.Path, err)
-			} else if created {
-				mu.Lock()
-				result.FilesCreated++
-				mu.Unlock()
-				log.Printf("[TraceID: %s] ✅ CREATED: %s", traceID, f.Path)
-			} else {
-				mu.Lock()
-				result.FilesSkipped++
-				mu.Unlock()
-				log.Printf("[TraceID: %s] ⏭️  SKIPPED: %s (already exists)", traceID, f.Path)
-			}
-		}(file)
-	}
-
-	wg.Wait()
+	g.runJobs(ctx, jobs, opts, result, traceID)
 
 	if err := ctx.Err(); err != nil {
 		return result, err
 	}
 
-	// full 模式：删除源端已不存在的 .strm，保留刮削生成的其他文件
+	// full 模式：删除源端已不存在的 .strm 与下载类文件，其他本地文件保留
 	if opts.Mode == "full" {
-		expected := make(map[string]struct{}, len(files))
-		for _, f := range files {
-			expected[strmPathFor(f, opts)] = struct{}{}
+		expected := make(map[string]struct{}, len(jobs))
+		for _, j := range jobs {
+			expected[j.localPath] = struct{}{}
 		}
-		deleted, err := removeStaleSTRM(opts.TargetPath, expected)
+		cleanExts := extensionSet(append([]string{"strm"}, opts.DownloadExtensions...))
+		deleted, err := removeStale(opts.TargetPath, expected, cleanExts)
 		result.FilesDeleted = deleted
 		if err != nil {
-			result.Errors = append(result.Errors, fmt.Errorf("failed to remove stale STRM files: %w", err))
+			result.Errors = append(result.Errors, fmt.Errorf("failed to remove stale files: %w", err))
 		}
-		log.Printf("[TraceID: %s] Full mode cleanup: removed %d stale STRM files under %s", traceID, deleted, opts.TargetPath)
+		log.Printf("[TraceID: %s] Full mode cleanup: removed %d stale files under %s", traceID, deleted, opts.TargetPath)
 	}
 
 	return result, nil
 }
 
+// job 表示一个待处理的源文件：生成 STRM 或直接下载
+type job struct {
+	file      alist.FileItem
+	localPath string
+	download  bool
+}
+
+// runJobs 按并发上限执行任务并汇总结果；ctx 取消后不再派发新任务
+func (g *Generator) runJobs(ctx context.Context, jobs []job, opts GenerateOptions, result *GenerateResult, traceID string) {
+	concurrent := opts.Concurrent
+	if concurrent <= 0 {
+		concurrent = 10
+	}
+
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, concurrent)
+	mu := &sync.Mutex{}
+
+	for _, j := range jobs {
+		if ctx.Err() != nil {
+			break
+		}
+
+		wg.Add(1)
+		sem <- struct{}{}
+
+		go func(j job) {
+			defer wg.Done()
+			defer func() { <-sem }()
+
+			var done bool
+			var err error
+			if j.download {
+				done, err = g.downloadFile(ctx, j, opts)
+			} else {
+				done, err = g.generateSTRMFile(ctx, j.file, opts)
+			}
+
+			mu.Lock()
+			defer mu.Unlock()
+			switch {
+			case err != nil:
+				result.Errors = append(result.Errors, err)
+				log.Printf("[TraceID: %s] ❌ ERROR: %s -> %v", traceID, j.file.Path, err)
+			case done && j.download:
+				result.FilesDownloaded++
+				log.Printf("[TraceID: %s] ⬇️  DOWNLOADED: %s", traceID, j.file.Path)
+			case done:
+				result.FilesCreated++
+				log.Printf("[TraceID: %s] ✅ CREATED: %s", traceID, j.file.Path)
+			default:
+				result.FilesSkipped++
+				log.Printf("[TraceID: %s] ⏭️  SKIPPED: %s (already exists)", traceID, j.file.Path)
+			}
+		}(j)
+	}
+
+	wg.Wait()
+}
+
 // strmPathFor 计算源文件对应的本地 STRM 路径
 func strmPathFor(file alist.FileItem, opts GenerateOptions) string {
+	return changeExtension(localPathFor(file, opts), ".strm")
+}
+
+// localPathFor 计算源文件在目标目录下的同名路径
+func localPathFor(file alist.FileItem, opts GenerateOptions) string {
 	relPath := strings.TrimPrefix(file.Path, opts.SourcePath)
 	relPath = strings.TrimPrefix(relPath, "/")
-	return changeExtension(filepath.Join(opts.TargetPath, relPath), ".strm")
+	return filepath.Join(opts.TargetPath, relPath)
+}
+
+// splitByExtensions 按扩展名把文件分为媒体文件与下载文件
+func splitByExtensions(files []alist.FileItem, downloadExts []string) (media, download []alist.FileItem) {
+	set := extensionSet(downloadExts)
+	for _, f := range files {
+		if _, ok := set[extOf(f.Path)]; ok {
+			download = append(download, f)
+		} else {
+			media = append(media, f)
+		}
+	}
+	return media, download
+}
+
+// extensionSet 构造不带点、小写的扩展名集合
+func extensionSet(exts []string) map[string]struct{} {
+	set := make(map[string]struct{}, len(exts))
+	for _, e := range exts {
+		set[strings.ToLower(strings.TrimLeft(e, "."))] = struct{}{}
+	}
+	return set
+}
+
+// extOf 返回不带点、小写的扩展名
+func extOf(path string) string {
+	return strings.ToLower(strings.TrimPrefix(filepath.Ext(path), "."))
+}
+
+// downloadFile 下载单个文件，先写临时文件再改名，避免中断后留下不完整文件被增量模式跳过
+func (g *Generator) downloadFile(ctx context.Context, j job, opts GenerateOptions) (bool, error) {
+	if opts.Mode == "incremental" {
+		if _, err := os.Stat(j.localPath); err == nil {
+			return false, nil
+		}
+	}
+
+	dir := filepath.Dir(j.localPath)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return false, fmt.Errorf("failed to create directory %s: %w", dir, err)
+	}
+
+	tmp, err := os.CreateTemp(dir, ".download-*")
+	if err != nil {
+		return false, fmt.Errorf("failed to create temp file in %s: %w", dir, err)
+	}
+	tmpPath := tmp.Name()
+	defer func() { _ = os.Remove(tmpPath) }()
+
+	if err := g.alistClient.DownloadFile(ctx, j.file.Path, tmp); err != nil {
+		_ = tmp.Close()
+		return false, err
+	}
+	if err := tmp.Close(); err != nil {
+		return false, fmt.Errorf("failed to write %s: %w", j.localPath, err)
+	}
+	if err := os.Chmod(tmpPath, 0644); err != nil {
+		return false, fmt.Errorf("failed to chmod %s: %w", j.localPath, err)
+	}
+	if err := os.Rename(tmpPath, j.localPath); err != nil {
+		return false, fmt.Errorf("failed to move download to %s: %w", j.localPath, err)
+	}
+	return true, nil
 }
 
 // generateSTRMFile generates a single STRM file
@@ -197,8 +297,8 @@ func (g *Generator) generateSTRMFile(ctx context.Context, file alist.FileItem, o
 	return true, nil
 }
 
-// removeStaleSTRM 删除 dir 下不在 expected 中的 .strm 文件，并清理因此变空的子目录
-func removeStaleSTRM(dir string, expected map[string]struct{}) (int, error) {
+// removeStale 删除 dir 下扩展名属于 exts、且不在 expected 中的文件，并清理因此变空的子目录
+func removeStale(dir string, expected map[string]struct{}, exts map[string]struct{}) (int, error) {
 	deleted := 0
 	var dirs []string
 
@@ -212,7 +312,7 @@ func removeStaleSTRM(dir string, expected map[string]struct{}) (int, error) {
 			}
 			return nil
 		}
-		if !strings.EqualFold(filepath.Ext(path), ".strm") {
+		if _, ok := exts[extOf(path)]; !ok {
 			return nil
 		}
 		if _, ok := expected[path]; ok {

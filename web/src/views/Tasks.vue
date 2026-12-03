@@ -58,6 +58,10 @@
                 <el-icon color="#E6A23C"><Remove /></el-icon>
                 {{ scope.row.files_skipped }}
               </span>
+              <span class="stat-item">
+                <el-icon color="#409EFF"><Download /></el-icon>
+                {{ scope.row.files_downloaded || 0 }}
+              </span>
             </div>
           </template>
         </el-table-column>
@@ -126,6 +130,7 @@
         <el-descriptions-item label="创建文件">{{ currentTask.files_created }}</el-descriptions-item>
         <el-descriptions-item label="删除文件">{{ currentTask.files_deleted }}</el-descriptions-item>
         <el-descriptions-item label="跳过文件">{{ currentTask.files_skipped }}</el-descriptions-item>
+        <el-descriptions-item label="下载文件">{{ currentTask.files_downloaded || 0 }}</el-descriptions-item>
         <el-descriptions-item label="开始时间">{{ formatTime(currentTask.started_at) }}</el-descriptions-item>
         <el-descriptions-item label="完成时间">{{ formatTime(currentTask.completed_at) }}</el-descriptions-item>
         <el-descriptions-item label="错误信息" v-if="currentTask.errors">

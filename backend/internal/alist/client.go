@@ -134,6 +134,37 @@ func (c *Client) GetFileURL(ctx context.Context, filePath string) (string, error
 	return fileURL, nil
 }
 
+// DownloadFile 通过文件直链下载内容写入 w
+// 直链可能指向第三方存储，不携带 Alist Token
+func (c *Client) DownloadFile(ctx context.Context, filePath string, w io.Writer) error {
+	fileURL, err := c.GetFileURL(ctx, filePath)
+	if err != nil {
+		return err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, "GET", fileURL, nil)
+	if err != nil {
+		return fmt.Errorf("failed to create download request: %w", err)
+	}
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("failed to download %s: %w", filePath, err)
+	}
+	defer func() {
+		_ = resp.Body.Close()
+	}()
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("failed to download %s: HTTP %d", filePath, resp.StatusCode)
+	}
+
+	if _, err := io.Copy(w, resp.Body); err != nil {
+		return fmt.Errorf("failed to read download body for %s: %w", filePath, err)
+	}
+	return nil
+}
+
 // doRequest performs an HTTP request
 func (c *Client) doRequest(ctx context.Context, method, endpoint string, reqBody, respBody interface{}) error {
 	var body io.Reader

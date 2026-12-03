@@ -21,6 +21,7 @@ Build requirements: `Go 1.23+`, `Node 20+`
 - **Incremental Sync** — Smart incremental updates, only processes changed files
 - **Independent Scheduling** — Per-config Cron jobs with visual editor
 - **Dual Mode** — Supports `alist_path` (with MediaWarp) and `http_url` (direct link)
+- **Direct Download** — Download chosen extensions (e.g. nfo, posters, subtitles) to the local STRM directory
 - **Web UI** — Modern Vue 3 interface with dashboard, config management, and task monitoring
 - **Webhook** — Auto-trigger via external notifications with path mapping support
 - **Media Notifications** — Auto-notify Emby / Jellyfin to scan library after task completion

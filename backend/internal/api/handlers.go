@@ -33,16 +33,17 @@ type GenerateResponse struct {
 
 // TaskResponse represents a task response
 type TaskResponse struct {
-	TaskID       string     `json:"task_id"`
-	ConfigName   string     `json:"config_name"`
-	Mode         string     `json:"mode"`
-	Status       string     `json:"status"`
-	FilesCreated int        `json:"files_created"`
-	FilesDeleted int        `json:"files_deleted"`
-	FilesSkipped int        `json:"files_skipped"`
-	Errors       string     `json:"errors,omitempty"`
-	StartedAt    time.Time  `json:"started_at"`
-	CompletedAt  *time.Time `json:"completed_at,omitempty"`
+	TaskID          string     `json:"task_id"`
+	ConfigName      string     `json:"config_name"`
+	Mode            string     `json:"mode"`
+	Status          string     `json:"status"`
+	FilesCreated    int        `json:"files_created"`
+	FilesDeleted    int        `json:"files_deleted"`
+	FilesSkipped    int        `json:"files_skipped"`
+	FilesDownloaded int        `json:"files_downloaded"`
+	Errors          string     `json:"errors,omitempty"`
+	StartedAt       time.Time  `json:"started_at"`
+	CompletedAt     *time.Time `json:"completed_at,omitempty"`
 }
 
 // ConfigResponse represents a config response
@@ -136,16 +137,17 @@ func (s *Server) handleGetTask(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, TaskResponse{
-		TaskID:       task.TaskID,
-		ConfigName:   task.ConfigName,
-		Mode:         task.Mode,
-		Status:       task.Status,
-		FilesCreated: task.FilesCreated,
-		FilesDeleted: task.FilesDeleted,
-		FilesSkipped: task.FilesSkipped,
-		Errors:       task.Errors,
-		StartedAt:    task.StartedAt,
-		CompletedAt:  task.CompletedAt,
+		TaskID:          task.TaskID,
+		ConfigName:      task.ConfigName,
+		Mode:            task.Mode,
+		Status:          task.Status,
+		FilesCreated:    task.FilesCreated,
+		FilesDeleted:    task.FilesDeleted,
+		FilesSkipped:    task.FilesSkipped,
+		FilesDownloaded: task.FilesDownloaded,
+		Errors:          task.Errors,
+		StartedAt:       task.StartedAt,
+		CompletedAt:     task.CompletedAt,
 	})
 }
 
@@ -185,16 +187,17 @@ func (s *Server) handleListTasks(c *gin.Context) {
 	var response []TaskResponse
 	for _, task := range tasks {
 		response = append(response, TaskResponse{
-			TaskID:       task.TaskID,
-			ConfigName:   task.ConfigName,
-			Mode:         task.Mode,
-			Status:       task.Status,
-			FilesCreated: task.FilesCreated,
-			FilesDeleted: task.FilesDeleted,
-			FilesSkipped: task.FilesSkipped,
-			Errors:       task.Errors,
-			StartedAt:    task.StartedAt,
-			CompletedAt:  task.CompletedAt,
+			TaskID:          task.TaskID,
+			ConfigName:      task.ConfigName,
+			Mode:            task.Mode,
+			Status:          task.Status,
+			FilesCreated:    task.FilesCreated,
+			FilesDeleted:    task.FilesDeleted,
+			FilesSkipped:    task.FilesSkipped,
+			FilesDownloaded: task.FilesDownloaded,
+			Errors:          task.Errors,
+			StartedAt:       task.StartedAt,
+			CompletedAt:     task.CompletedAt,
 		})
 	}
 
@@ -217,17 +220,18 @@ func (s *Server) handleGetConfigs(c *gin.Context) {
 	var configs []MappingResponse
 	for _, m := range mappings {
 		configs = append(configs, MappingResponse{
-			ID:           m.ID,
-			Name:         m.Name,
-			Source:       m.Source,
-			Target:       m.Target,
-			Extensions:   strings.Split(m.Extensions, ","),
-			Concurrent:   m.Concurrent,
-			Mode:         m.Mode,
-			STRMMode:     m.STRMMode,
-			ForceRefresh: m.ForceRefresh,
-			CronExpr:     m.CronExpr,
-			Enabled:      m.Enabled,
+			ID:                 m.ID,
+			Name:               m.Name,
+			Source:             m.Source,
+			Target:             m.Target,
+			Extensions:         strings.Split(m.Extensions, ","),
+			DownloadExtensions: splitExtensions(m.DownloadExtensions),
+			Concurrent:         m.Concurrent,
+			Mode:               m.Mode,
+			STRMMode:           m.STRMMode,
+			ForceRefresh:       m.ForceRefresh,
+			CronExpr:           m.CronExpr,
+			Enabled:            m.Enabled,
 		})
 	}
 
@@ -443,31 +447,33 @@ func (s *Server) handleWebhook(c *gin.Context) {
 
 // MappingRequest represents a mapping create/update request
 type MappingRequest struct {
-	Name         string   `json:"name" binding:"required"`
-	Source       string   `json:"source" binding:"required"`
-	Target       string   `json:"target" binding:"required"`
-	Extensions   []string `json:"extensions" binding:"required"`
-	Concurrent   int      `json:"concurrent"`
-	Mode         string   `json:"mode"`
-	STRMMode     string   `json:"strm_mode"`
-	ForceRefresh *bool    `json:"force_refresh"`
-	CronExpr     string   `json:"cron_expr"`
-	Enabled      *bool    `json:"enabled"`
+	Name               string   `json:"name" binding:"required"`
+	Source             string   `json:"source" binding:"required"`
+	Target             string   `json:"target" binding:"required"`
+	Extensions         []string `json:"extensions" binding:"required"`
+	DownloadExtensions []string `json:"download_extensions"` // 更新时省略则保持原值
+	Concurrent         int      `json:"concurrent"`
+	Mode               string   `json:"mode"`
+	STRMMode           string   `json:"strm_mode"`
+	ForceRefresh       *bool    `json:"force_refresh"`
+	CronExpr           string   `json:"cron_expr"`
+	Enabled            *bool    `json:"enabled"`
 }
 
 // MappingResponse represents a mapping response
 type MappingResponse struct {
-	ID           uint     `json:"id"`
-	Name         string   `json:"name"`
-	Source       string   `json:"source"`
-	Target       string   `json:"target"`
-	Extensions   []string `json:"extensions"`
-	Concurrent   int      `json:"concurrent"`
-	Mode         string   `json:"mode"`
-	STRMMode     string   `json:"strm_mode"`
-	ForceRefresh bool     `json:"force_refresh"`
-	CronExpr     string   `json:"cron_expr"`
-	Enabled      bool     `json:"enabled"`
+	ID                 uint     `json:"id"`
+	Name               string   `json:"name"`
+	Source             string   `json:"source"`
+	Target             string   `json:"target"`
+	Extensions         []string `json:"extensions"`
+	DownloadExtensions []string `json:"download_extensions"`
+	Concurrent         int      `json:"concurrent"`
+	Mode               string   `json:"mode"`
+	STRMMode           string   `json:"strm_mode"`
+	ForceRefresh       bool     `json:"force_refresh"`
+	CronExpr           string   `json:"cron_expr"`
+	Enabled            bool     `json:"enabled"`
 }
 
 // handleCreateMapping handles creating a new mapping
@@ -481,6 +487,11 @@ func (s *Server) handleCreateMapping(c *gin.Context) {
 	req.Extensions = config.NormalizeExtensions(req.Extensions)
 	if len(req.Extensions) == 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "extensions must contain at least one valid extension"})
+		return
+	}
+	req.DownloadExtensions = config.NormalizeExtensions(req.DownloadExtensions)
+	if err := checkExtensionOverlap(req.Extensions, req.DownloadExtensions); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -523,16 +534,17 @@ func (s *Server) handleCreateMapping(c *gin.Context) {
 	}
 
 	mapping := &storage.Mapping{
-		Name:         req.Name,
-		Source:       req.Source,
-		Target:       req.Target,
-		Extensions:   strings.Join(req.Extensions, ","),
-		Concurrent:   req.Concurrent,
-		Mode:         req.Mode,
-		STRMMode:     req.STRMMode,
-		ForceRefresh: forceRefresh,
-		CronExpr:     req.CronExpr,
-		Enabled:      enabled,
+		Name:               req.Name,
+		Source:             req.Source,
+		Target:             req.Target,
+		Extensions:         strings.Join(req.Extensions, ","),
+		DownloadExtensions: strings.Join(req.DownloadExtensions, ","),
+		Concurrent:         req.Concurrent,
+		Mode:               req.Mode,
+		STRMMode:           req.STRMMode,
+		ForceRefresh:       forceRefresh,
+		CronExpr:           req.CronExpr,
+		Enabled:            enabled,
 	}
 
 	if s.nameTaken(c, req.Name, 0) {
@@ -554,17 +566,18 @@ func (s *Server) handleCreateMapping(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusCreated, MappingResponse{
-		ID:           mapping.ID,
-		Name:         mapping.Name,
-		Source:       mapping.Source,
-		Target:       mapping.Target,
-		Extensions:   req.Extensions,
-		Concurrent:   mapping.Concurrent,
-		Mode:         mapping.Mode,
-		STRMMode:     mapping.STRMMode,
-		ForceRefresh: mapping.ForceRefresh,
-		CronExpr:     mapping.CronExpr,
-		Enabled:      mapping.Enabled,
+		ID:                 mapping.ID,
+		Name:               mapping.Name,
+		Source:             mapping.Source,
+		Target:             mapping.Target,
+		Extensions:         req.Extensions,
+		DownloadExtensions: req.DownloadExtensions,
+		Concurrent:         mapping.Concurrent,
+		Mode:               mapping.Mode,
+		STRMMode:           mapping.STRMMode,
+		ForceRefresh:       mapping.ForceRefresh,
+		CronExpr:           mapping.CronExpr,
+		Enabled:            mapping.Enabled,
 	})
 }
 
@@ -601,6 +614,13 @@ func (s *Server) handleUpdateMapping(c *gin.Context) {
 	existing.Source = req.Source
 	existing.Target = req.Target
 	existing.Extensions = strings.Join(req.Extensions, ",")
+	if req.DownloadExtensions != nil {
+		existing.DownloadExtensions = strings.Join(config.NormalizeExtensions(req.DownloadExtensions), ",")
+	}
+	if err := checkExtensionOverlap(req.Extensions, splitExtensions(existing.DownloadExtensions)); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 	if req.Concurrent > 0 {
 		existing.Concurrent = req.Concurrent
 	}
@@ -655,17 +675,18 @@ func (s *Server) handleUpdateMapping(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, MappingResponse{
-		ID:           existing.ID,
-		Name:         existing.Name,
-		Source:       existing.Source,
-		Target:       existing.Target,
-		Extensions:   strings.Split(existing.Extensions, ","),
-		Concurrent:   existing.Concurrent,
-		Mode:         existing.Mode,
-		STRMMode:     existing.STRMMode,
-		ForceRefresh: existing.ForceRefresh,
-		CronExpr:     existing.CronExpr,
-		Enabled:      existing.Enabled,
+		ID:                 existing.ID,
+		Name:               existing.Name,
+		Source:             existing.Source,
+		Target:             existing.Target,
+		Extensions:         strings.Split(existing.Extensions, ","),
+		DownloadExtensions: splitExtensions(existing.DownloadExtensions),
+		Concurrent:         existing.Concurrent,
+		Mode:               existing.Mode,
+		STRMMode:           existing.STRMMode,
+		ForceRefresh:       existing.ForceRefresh,
+		CronExpr:           existing.CronExpr,
+		Enabled:            existing.Enabled,
 	})
 }
 
@@ -677,6 +698,25 @@ func (s *Server) nameTaken(c *gin.Context, name string, selfID uint) bool {
 	}
 	c.JSON(http.StatusConflict, gin.H{"error": fmt.Sprintf("mapping name already exists: %s", name)})
 	return true
+}
+
+// splitExtensions 把逗号分隔的扩展名解析为规范化列表，空串返回空列表
+func splitExtensions(s string) []string {
+	return config.NormalizeExtensions(strings.Split(s, ","))
+}
+
+// checkExtensionOverlap 同一扩展名不能既生成 STRM 又直接下载
+func checkExtensionOverlap(media, download []string) error {
+	set := make(map[string]struct{}, len(media))
+	for _, e := range media {
+		set[e] = struct{}{}
+	}
+	for _, e := range download {
+		if _, ok := set[e]; ok {
+			return fmt.Errorf("extension %q cannot be in both extensions and download_extensions", e)
+		}
+	}
+	return nil
 }
 
 // handleDeleteMapping handles deleting a mapping

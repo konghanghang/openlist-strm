@@ -175,13 +175,14 @@ func (s *Scheduler) RunMapping(ctx context.Context, mapping config.MappingConfig
 
 	// Generate STRM files (context now contains trace_id)
 	result, err := s.generator.Generate(ctx, strm.GenerateOptions{
-		SourcePath:   mapping.Source,
-		TargetPath:   mapping.Target,
-		Extensions:   mapping.Extensions,
-		Concurrent:   mapping.Concurrent,
-		Mode:         mapping.Mode,
-		STRMMode:     mapping.STRMMode,
-		ForceRefresh: mapping.ForceRefresh,
+		SourcePath:         mapping.Source,
+		TargetPath:         mapping.Target,
+		Extensions:         mapping.Extensions,
+		DownloadExtensions: mapping.DownloadExtensions,
+		Concurrent:         mapping.Concurrent,
+		Mode:               mapping.Mode,
+		STRMMode:           mapping.STRMMode,
+		ForceRefresh:       mapping.ForceRefresh,
 	})
 
 	// Update task record
@@ -203,6 +204,7 @@ func (s *Scheduler) RunMapping(ctx context.Context, mapping config.MappingConfig
 	task.FilesCreated = result.FilesCreated
 	task.FilesDeleted = result.FilesDeleted
 	task.FilesSkipped = result.FilesSkipped
+	task.FilesDownloaded = result.FilesDownloaded
 
 	if len(result.Errors) > 0 {
 		errMsg := ""
@@ -217,18 +219,18 @@ func (s *Scheduler) RunMapping(ctx context.Context, mapping config.MappingConfig
 		log.Printf("[TraceID: %s] WARNING: Failed to update task record: %v", traceID, err)
 	}
 
-	log.Printf("[TraceID: %s] Task COMPLETED: created=%d, deleted=%d, skipped=%d, errors=%d, duration=%v",
-		traceID, result.FilesCreated, result.FilesDeleted, result.FilesSkipped, len(result.Errors), duration)
+	log.Printf("[TraceID: %s] Task COMPLETED: created=%d, downloaded=%d, deleted=%d, skipped=%d, errors=%d, duration=%v",
+		traceID, result.FilesCreated, result.FilesDownloaded, result.FilesDeleted, result.FilesSkipped, len(result.Errors), duration)
 
 	// 通知媒体服务器扫描库
-	if result.FilesCreated > 0 || result.FilesDeleted > 0 {
+	if result.FilesCreated > 0 || result.FilesDeleted > 0 || result.FilesDownloaded > 0 {
 		log.Printf("[TraceID: %s] Notifying media server to scan library (target: %s)", traceID, mapping.Target)
 		if err := s.notifier.NotifyLibraryScan(ctx, mapping.Target); err != nil {
 			log.Printf("[TraceID: %s] WARNING: Failed to notify media server: %v", traceID, err)
 			// 不影响任务完成状态，仅记录日志
 		}
 	} else {
-		log.Printf("[TraceID: %s] No files created or deleted, skipping media server notification", traceID)
+		log.Printf("[TraceID: %s] No files created, downloaded or deleted, skipping media server notification", traceID)
 	}
 
 	return nil
@@ -247,21 +249,23 @@ func (s *Scheduler) RunMappingByName(ctx context.Context, name, mode string) err
 // toMappingConfig 把数据库映射转换为执行配置
 func toMappingConfig(mapping *storage.Mapping, mode string) config.MappingConfig {
 	extensions := config.NormalizeExtensions(strings.Split(mapping.Extensions, ","))
+	downloadExtensions := config.NormalizeExtensions(strings.Split(mapping.DownloadExtensions, ","))
 
 	if mode == "" {
 		mode = mapping.Mode
 	}
 
 	return config.MappingConfig{
-		Name:         mapping.Name,
-		Source:       mapping.Source,
-		Target:       mapping.Target,
-		Extensions:   extensions,
-		Concurrent:   mapping.Concurrent,
-		Mode:         mode,
-		STRMMode:     mapping.STRMMode,
-		ForceRefresh: mapping.ForceRefresh,
-		Enabled:      mapping.Enabled,
+		Name:               mapping.Name,
+		Source:             mapping.Source,
+		Target:             mapping.Target,
+		Extensions:         extensions,
+		DownloadExtensions: downloadExtensions,
+		Concurrent:         mapping.Concurrent,
+		Mode:               mode,
+		STRMMode:           mapping.STRMMode,
+		ForceRefresh:       mapping.ForceRefresh,
+		Enabled:            mapping.Enabled,
 	}
 }
 

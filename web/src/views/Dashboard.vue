@@ -94,6 +94,10 @@
                     <el-icon color="#E6A23C"><Remove /></el-icon>
                     {{ scope.row.files_skipped }}
                   </span>
+                  <span class="stat-item">
+                    <el-icon color="#409EFF"><Download /></el-icon>
+                    {{ scope.row.files_downloaded || 0 }}
+                  </span>
                 </div>
               </template>
             </el-table-column>
