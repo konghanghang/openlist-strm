@@ -180,3 +180,16 @@ func sameFilePath(t *testing.T, left, right string) bool {
 
 	return os.SameFile(leftInfo, rightInfo)
 }
+
+func TestNormalizeExtensions(t *testing.T) {
+	got := NormalizeExtensions([]string{" .MP3", "mkv", "", "..mp3", "MKV ", "."})
+	want := []string{"mp3", "mkv"}
+	if len(got) != len(want) {
+		t.Fatalf("NormalizeExtensions() = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("NormalizeExtensions() = %v, want %v", got, want)
+		}
+	}
+}

@@ -149,7 +149,7 @@
             filterable
             allow-create
             default-first-option
-            placeholder="选择或输入扩展名（不带点，如 mp4 / mp3 / srt）"
+            placeholder="选择或输入扩展名（如 mp4 / mp3）"
             style="width: 100%"
           >
             <el-option-group label="视频">
@@ -170,13 +170,9 @@
               <el-option label="aac" value="aac" />
               <el-option label="ogg" value="ogg" />
             </el-option-group>
-            <el-option-group label="其他">
-              <el-option label="srt" value="srt" />
-              <el-option label="ass" value="ass" />
-            </el-option-group>
           </el-select>
           <div class="cron-hint">
-            不限于视频；音频、字幕等只要 Alist 能列出、播放器能识别就可以加。列表里没有的格式可直接输入回车自定义。
+            列表里没有的媒体格式可直接输入回车添加。
           </div>
         </el-form-item>
 

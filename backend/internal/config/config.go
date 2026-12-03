@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -111,4 +112,22 @@ func (c *Config) Validate() error {
 // GetAddr returns the server address
 func (c *Config) GetAddr() string {
 	return fmt.Sprintf("%s:%d", c.Server.Host, c.Server.Port)
+}
+
+// NormalizeExtensions 统一扩展名格式：去空格、去前导点、转小写、去空值并按首次出现去重
+func NormalizeExtensions(exts []string) []string {
+	result := make([]string, 0, len(exts))
+	seen := make(map[string]struct{}, len(exts))
+	for _, ext := range exts {
+		ext = strings.ToLower(strings.TrimLeft(strings.TrimSpace(ext), "."))
+		if ext == "" {
+			continue
+		}
+		if _, ok := seen[ext]; ok {
+			continue
+		}
+		seen[ext] = struct{}{}
+		result = append(result, ext)
+	}
+	return result
 }

@@ -246,10 +246,7 @@ func (s *Scheduler) RunMappingByName(ctx context.Context, name, mode string) err
 
 // toMappingConfig 把数据库映射转换为执行配置
 func toMappingConfig(mapping *storage.Mapping, mode string) config.MappingConfig {
-	extensions := strings.Split(mapping.Extensions, ",")
-	for i := range extensions {
-		extensions[i] = strings.TrimSpace(extensions[i])
-	}
+	extensions := config.NormalizeExtensions(strings.Split(mapping.Extensions, ","))
 
 	if mode == "" {
 		mode = mapping.Mode

@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/robfig/cron/v3"
 
+	"github.com/konghanghang/openlist-strm/internal/config"
 	"github.com/konghanghang/openlist-strm/internal/contextkeys"
 	"github.com/konghanghang/openlist-strm/internal/storage"
 )
@@ -477,6 +478,12 @@ func (s *Server) handleCreateMapping(c *gin.Context) {
 		return
 	}
 
+	req.Extensions = config.NormalizeExtensions(req.Extensions)
+	if len(req.Extensions) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "extensions must contain at least one valid extension"})
+		return
+	}
+
 	// Set defaults
 	if req.Mode == "" {
 		req.Mode = "incremental"
@@ -580,6 +587,12 @@ func (s *Server) handleUpdateMapping(c *gin.Context) {
 	existing, err := s.db.GetMappingByID(mappingID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "mapping not found"})
+		return
+	}
+
+	req.Extensions = config.NormalizeExtensions(req.Extensions)
+	if len(req.Extensions) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "extensions must contain at least one valid extension"})
 		return
 	}
 
