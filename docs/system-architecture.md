@@ -36,6 +36,7 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 9. 创建 Gin API 服务
 10. 如果启用了 Web UI，则注册前端静态资源路由
 11. 启动 HTTP 服务并等待退出信号
+12. 收到 `SIGINT` / `SIGTERM` 后依次：停止接收 HTTP 请求（最多 2 秒）→ 停止 Cron 调度并拒绝新任务 → 取消进行中任务的 context（Alist 请求随之中止）→ 最多等待 7 秒让任务写回 `failed`（错误信息 `interrupted: service shutting down`）→ 关闭数据库。合计控制在 Docker 默认 10 秒停止超时内；超时未写回的任务在下次启动时统一标记为失败
 
 ## 3. 核心模块
 

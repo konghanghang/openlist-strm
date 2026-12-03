@@ -97,11 +97,6 @@ func (s *Server) setupRoutes() {
 	}
 }
 
-// Run starts the API server
-func (s *Server) Run() error {
-	return s.router.Run(s.cfg.GetAddr())
-}
-
 // GetRouter returns the gin router
 func (s *Server) GetRouter() *gin.Engine {
 	return s.router

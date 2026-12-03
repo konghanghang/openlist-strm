@@ -4,7 +4,9 @@ import (
 	"context"
 	"io"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/konghanghang/openlist-strm/internal/alist"
 	"github.com/konghanghang/openlist-strm/internal/config"
@@ -90,5 +92,57 @@ func TestRunAllWithoutModeKeepsMappingMode(t *testing.T) {
 		if task.Mode != want {
 			t.Errorf("task %s mode = %s, want %s", task.ConfigName, task.Mode, want)
 		}
+	}
+}
+
+// blockingAlist 扫描时阻塞直到 context 取消，模拟长时间运行的任务
+type blockingAlist struct{ started chan struct{} }
+
+func (blockingAlist) Ping(context.Context) error { return nil }
+func (b blockingAlist) ListFilesRecursive(ctx context.Context, _ string, _ []string, _ bool) ([]alist.FileItem, error) {
+	close(b.started)
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+func (blockingAlist) GetFileURL(context.Context, string) (string, error)    { return "", nil }
+func (blockingAlist) DownloadFile(context.Context, string, io.Writer) error { return nil }
+
+func TestShutdownCancelsRunningTasksAndRecordsThem(t *testing.T) {
+	dir := t.TempDir()
+	db, err := storage.New(filepath.Join(dir, "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if err := db.CreateMapping(&storage.Mapping{
+		Name: "slow", Source: "/slow", Target: filepath.Join(dir, "slow"),
+		Extensions: "mkv", Mode: "incremental", STRMMode: "alist_path", Enabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	fake := blockingAlist{started: make(chan struct{})}
+	s := New(&config.Config{}, nil, strm.NewGenerator(fake), db)
+
+	ctx := context.WithValue(s.Context(), contextkeys.TraceIDKey, "shutdown-task-0001")
+	done := make(chan error, 1)
+	go func() { done <- s.RunMappingByName(ctx, "slow", "") }()
+	<-fake.started
+
+	s.Shutdown(5 * time.Second)
+	if err := <-done; err == nil {
+		t.Fatal("running task should fail when shutting down")
+	}
+
+	task, err := db.GetTaskByID("shutdown-task-0001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if task.Status != "failed" || task.Errors != "interrupted: service shutting down" || task.CompletedAt == nil {
+		t.Fatalf("task = %+v", task)
+	}
+
+	if err := s.RunMappingByName(context.Background(), "slow", ""); err == nil || !strings.Contains(err.Error(), "shutting down") {
+		t.Fatalf("new task after shutdown err = %v", err)
 	}
 }

@@ -94,7 +94,7 @@ func (s *Server) handleGenerate(c *gin.Context) {
 	traceID := taskID[:8]
 
 	// Create context with trace ID
-	ctx := context.WithValue(context.Background(), contextkeys.TraceIDKey, taskID)
+	ctx := context.WithValue(s.scheduler.Context(), contextkeys.TraceIDKey, taskID)
 
 	log.Printf("[TraceID: %s] API request received: path=%s, mode=%s", traceID, req.Path, req.Mode)
 
@@ -423,7 +423,7 @@ func (s *Server) handleWebhook(c *gin.Context) {
 	}
 
 	// 创建 context
-	ctx := context.WithValue(context.Background(), contextkeys.TraceIDKey, taskID)
+	ctx := context.WithValue(s.scheduler.Context(), contextkeys.TraceIDKey, taskID)
 
 	log.Printf("[TraceID: %s] Triggering generation: config=%s, mode=%s",
 		traceID, matchedMappingName, execMode)
@@ -813,7 +813,7 @@ func (s *Server) handleNotify(c *gin.Context) {
 
 	// Trigger notification in background
 	go func() {
-		ctx := context.Background()
+		ctx := s.scheduler.Context()
 		log.Printf("[Notify] Manual notification triggered for config: %s, path: %s", mapping.Name, scanPath)
 		if err := s.scheduler.NotifyMediaServer(ctx, scanPath); err != nil {
 			log.Printf("[Notify] ERROR: Manual notification failed for config %s: %v", mapping.Name, err)

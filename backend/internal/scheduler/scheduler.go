@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -30,11 +31,16 @@ type Scheduler struct {
 	mu          sync.RWMutex          // protect cronJobs map
 	notifier    *notification.MediaServerNotifier
 	running     map[string]struct{} // 正在执行的映射名
-	runningMu   sync.Mutex
+	runningMu   sync.Mutex          // 保护 running 与 closing
+	closing     bool                // 已进入关闭流程，不再接受新任务
+	tasks       sync.WaitGroup      // 正在执行的任务数，关闭时等待其写回状态
+	baseCtx     context.Context     // 所有任务的根 context，关闭时取消
+	cancel      context.CancelFunc
 }
 
 // New creates a new scheduler
 func New(cfg *config.Config, alistClient *alist.Client, generator *strm.Generator, db *storage.DB) *Scheduler {
+	baseCtx, cancel := context.WithCancel(context.Background())
 	return &Scheduler{
 		cfg:         cfg,
 		alistClient: alistClient,
@@ -44,7 +50,14 @@ func New(cfg *config.Config, alistClient *alist.Client, generator *strm.Generato
 		cronJobs:    make(map[uint]cron.EntryID),
 		notifier:    notification.NewMediaServerNotifier(&cfg.MediaServer),
 		running:     make(map[string]struct{}),
+		baseCtx:     baseCtx,
+		cancel:      cancel,
 	}
+}
+
+// Context 返回任务应使用的根 context；服务关闭时被取消，进行中的扫描与请求随之中止
+func (s *Scheduler) Context() context.Context {
+	return s.baseCtx
 }
 
 // Start starts the scheduler
@@ -106,12 +119,39 @@ func (s *Scheduler) Start() error {
 	return nil
 }
 
-// Stop stops the scheduler
-func (s *Scheduler) Stop() {
-	if s.cron != nil {
-		s.cron.Stop()
-		log.Println("Scheduler stopped")
+// Shutdown 停止定时调度并拒绝新任务，取消进行中的任务，最多等待 timeout 让它们写回失败状态
+func (s *Scheduler) Shutdown(timeout time.Duration) {
+	s.runningMu.Lock()
+	s.closing = true
+	running := make([]string, 0, len(s.running))
+	for name := range s.running {
+		running = append(running, name)
 	}
+	s.runningMu.Unlock()
+
+	s.cron.Stop()
+	s.cancel()
+	log.Printf("[Scheduler] Shutting down: cron stopped, cancelling %d running task(s) %v", len(running), running)
+
+	done := make(chan struct{})
+	go func() {
+		s.tasks.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		log.Println("[Scheduler] All running tasks stopped and recorded")
+	case <-time.After(timeout):
+		log.Printf("[Scheduler] WARNING: Tasks did not stop within %v, they will be marked failed on next start", timeout)
+	}
+}
+
+// isClosing 是否已进入关闭流程
+func (s *Scheduler) isClosing() bool {
+	s.runningMu.Lock()
+	defer s.runningMu.Unlock()
+	return s.closing
 }
 
 // RunAll runs all enabled mappings (from database)
@@ -151,10 +191,10 @@ func (s *Scheduler) RunMapping(ctx context.Context, mapping config.MappingConfig
 	}
 	traceID := taskID[:8] // Use first 8 chars as short trace ID
 
-	// 同一映射不允许并发执行，避免 full 模式互相删除文件
-	if !s.tryAcquire(mapping.Name) {
-		log.Printf("[TraceID: %s] Mapping %s is already running, skip", traceID, mapping.Name)
-		return fmt.Errorf("[TraceID: %s] mapping %s is already running", traceID, mapping.Name)
+	// 同一映射不允许并发执行，避免 full 模式互相删除文件；关闭流程中不再启动新任务
+	if err := s.tryAcquire(mapping.Name); err != nil {
+		log.Printf("[TraceID: %s] Skip mapping %s: %v", traceID, mapping.Name, err)
+		return fmt.Errorf("[TraceID: %s] %w", traceID, err)
 	}
 	defer s.release(mapping.Name)
 
@@ -194,6 +234,9 @@ func (s *Scheduler) RunMapping(ctx context.Context, mapping config.MappingConfig
 	if err != nil {
 		task.Status = "failed"
 		task.Errors = err.Error()
+		if errors.Is(err, context.Canceled) && s.isClosing() {
+			task.Errors = "interrupted: service shutting down"
+		}
 		if updateErr := s.db.UpdateTask(task); updateErr != nil {
 			log.Printf("[TraceID: %s] WARNING: Failed to update task record: %v", traceID, updateErr)
 		}
@@ -279,21 +322,26 @@ func getTraceID(ctx context.Context) string {
 	return "unknown"
 }
 
-// tryAcquire 标记映射为运行中；同一映射已在运行时返回 false
-func (s *Scheduler) tryAcquire(name string) bool {
+// tryAcquire 标记映射为运行中并计入任务数；关闭中或同一映射已在运行时返回错误
+func (s *Scheduler) tryAcquire(name string) error {
 	s.runningMu.Lock()
 	defer s.runningMu.Unlock()
+	if s.closing {
+		return fmt.Errorf("service is shutting down")
+	}
 	if _, ok := s.running[name]; ok {
-		return false
+		return fmt.Errorf("mapping %s is already running", name)
 	}
 	s.running[name] = struct{}{}
-	return true
+	s.tasks.Add(1)
+	return nil
 }
 
 func (s *Scheduler) release(name string) {
 	s.runningMu.Lock()
 	defer s.runningMu.Unlock()
 	delete(s.running, name)
+	s.tasks.Done()
 }
 
 // GetTaskStatus gets task status by task ID
@@ -321,7 +369,7 @@ func (s *Scheduler) AddCronJob(mappingID uint, mappingName, cronExpr string) err
 		log.Printf("[Scheduler] ========== Cron job TRIGGERED: mapping=%s (ID: %d) ==========", mappingName, mappingID)
 
 		// RunMappingByName will create its own TraceID and log with it
-		if err := s.RunMappingByName(context.Background(), mappingName, ""); err != nil {
+		if err := s.RunMappingByName(s.baseCtx, mappingName, ""); err != nil {
 			log.Printf("[Scheduler] Scheduled task FAILED for mapping %s: %v", mappingName, err)
 		} else {
 			duration := time.Since(startTime)

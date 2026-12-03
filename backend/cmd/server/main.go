@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"flag"
 	"fmt"
+	"net/http"
 	"os"
 	"os/signal"
 	"strings"
@@ -99,7 +101,6 @@ func main() {
 		logger.Error.Printf("Failed to start scheduler: %v", err)
 		os.Exit(1)
 	}
-	defer sched.Stop()
 
 	authMgr, err := newAuthManager(cfg, db)
 	if err != nil {
@@ -120,22 +121,13 @@ func main() {
 	}
 
 	// Start API server in background
+	httpServer := &http.Server{Addr: cfg.GetAddr(), Handler: apiServer.GetRouter()}
 	go func() {
 		logger.Info.Printf("API server starting on %s", cfg.GetAddr())
-		if err := apiServer.Run(); err != nil {
+		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error.Printf("API server error: %v", err)
 		}
 	}()
-
-	// Run initial generation if mappings exist (optional, can be disabled)
-	// if len(cfg.Mappings) > 0 {
-	// 	logger.Info.Println("Running initial generation...")
-	// 	if err := sched.RunAll(ctx); err != nil {
-	// 		logger.Error.Printf("Initial generation failed: %v", err)
-	// 	} else {
-	// 		logger.Info.Println("Initial generation completed")
-	// 	}
-	// }
 
 	// Wait for interrupt signal
 	sigChan := make(chan os.Signal, 1)
@@ -143,9 +135,28 @@ func main() {
 
 	logger.Info.Printf("OpenList-STRM is running on http://%s", cfg.GetAddr())
 	logger.Info.Println("Press Ctrl+C to exit")
-	<-sigChan
+	sig := <-sigChan
 
-	logger.Info.Println("Shutting down gracefully...")
+	logger.Info.Printf("Received %s, shutting down gracefully...", sig)
+	shutdown(httpServer, sched)
+	logger.Info.Println("Shutdown complete")
+}
+
+// 关闭时序预算：Docker 默认 10 秒后强制结束进程，两段合计需留出余量
+const (
+	httpShutdownTimeout = 2 * time.Second
+	taskShutdownTimeout = 7 * time.Second
+)
+
+// shutdown 先停止接收 HTTP 请求，再停止调度并等待进行中的任务写回失败状态；数据库在 main 返回时关闭
+func shutdown(httpServer *http.Server, sched *scheduler.Scheduler) {
+	ctx, cancel := context.WithTimeout(context.Background(), httpShutdownTimeout)
+	defer cancel()
+	if err := httpServer.Shutdown(ctx); err != nil {
+		logger.Warn.Printf("HTTP server shutdown: %v", err)
+	}
+
+	sched.Shutdown(taskShutdownTimeout)
 }
 
 // sessionTTL Web UI 登录会话有效期
