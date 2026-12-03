@@ -116,6 +116,13 @@ func (db *DB) CountTasks() (int64, error) {
 	return count, err
 }
 
+// RecentTasksByConfig 返回指定映射最近 limit 条任务，按开始时间倒序
+func (db *DB) RecentTasksByConfig(configName string, limit int) ([]*Task, error) {
+	var tasks []*Task
+	err := db.DB.Where("config_name = ?", configName).Order("created_at DESC").Limit(limit).Find(&tasks).Error
+	return tasks, err
+}
+
 // GetTasksByStatus gets tasks by status
 func (db *DB) GetTasksByStatus(status string, limit int) ([]*Task, error) {
 	var tasks []*Task

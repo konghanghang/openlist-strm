@@ -226,6 +226,7 @@ func (s *Server) handleGetConfigs(c *gin.Context) {
 			STRMMode:           m.STRMMode,
 			ForceRefresh:       m.ForceRefresh,
 			CleanStale:         m.CleanStale,
+			RecentRuns:         s.recentRuns(m.Name),
 			CronExpr:           m.CronExpr,
 			Enabled:            m.Enabled,
 		})
@@ -459,19 +460,50 @@ type MappingRequest struct {
 
 // MappingResponse represents a mapping response
 type MappingResponse struct {
-	ID                 uint     `json:"id"`
-	Name               string   `json:"name"`
-	Source             string   `json:"source"`
-	Target             string   `json:"target"`
-	Extensions         []string `json:"extensions"`
-	DownloadExtensions []string `json:"download_extensions"`
-	Concurrent         int      `json:"concurrent"`
-	Mode               string   `json:"mode"`
-	STRMMode           string   `json:"strm_mode"`
-	ForceRefresh       bool     `json:"force_refresh"`
-	CleanStale         bool     `json:"clean_stale"`
-	CronExpr           string   `json:"cron_expr"`
-	Enabled            bool     `json:"enabled"`
+	ID                 uint         `json:"id"`
+	Name               string       `json:"name"`
+	Source             string       `json:"source"`
+	Target             string       `json:"target"`
+	Extensions         []string     `json:"extensions"`
+	DownloadExtensions []string     `json:"download_extensions"`
+	Concurrent         int          `json:"concurrent"`
+	Mode               string       `json:"mode"`
+	STRMMode           string       `json:"strm_mode"`
+	ForceRefresh       bool         `json:"force_refresh"`
+	CleanStale         bool         `json:"clean_stale"`
+	RecentRuns         []RunSummary `json:"recent_runs,omitempty"` // 仅列表接口返回，按时间正序
+	CronExpr           string       `json:"cron_expr"`
+	Enabled            bool         `json:"enabled"`
+}
+
+// RunSummary 映射最近一次运行的摘要，供前端绘制运行柱图
+type RunSummary struct {
+	Status    string    `json:"status"`
+	HasErrors bool      `json:"has_errors"`
+	Changed   int       `json:"changed"` // 生成 + 下载 + 清理的文件数
+	StartedAt time.Time `json:"started_at"`
+}
+
+// recentRunsLimit 列表接口为每个映射返回的最近运行条数
+const recentRunsLimit = 7
+
+// recentRuns 读取映射最近的运行摘要；查询失败只记日志，不影响配置列表返回
+func (s *Server) recentRuns(name string) []RunSummary {
+	tasks, err := s.db.RecentTasksByConfig(name, recentRunsLimit)
+	if err != nil {
+		log.Printf("[Mapping] WARNING: Failed to load recent runs for %s: %v", name, err)
+		return nil
+	}
+	runs := make([]RunSummary, len(tasks))
+	for i, t := range tasks {
+		runs[len(tasks)-1-i] = RunSummary{
+			Status:    t.Status,
+			HasErrors: t.Errors != "",
+			Changed:   t.FilesCreated + t.FilesDownloaded + t.FilesDeleted,
+			StartedAt: t.StartedAt,
+		}
+	}
+	return runs
 }
 
 // handleCreateMapping handles creating a new mapping
