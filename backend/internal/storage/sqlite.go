@@ -185,8 +185,20 @@ func (db *DB) UpdateUser(user *User) error {
 }
 
 // CreateMapping creates a new mapping configuration
+// GORM 插入时会跳过带 default 标签的零值字段，Enabled=false 会被写成默认的 true，并把 true 回填到结构体；
+// 因此先记下原值，插入后显式回写
 func (db *DB) CreateMapping(mapping *Mapping) error {
-	return db.DB.Create(mapping).Error
+	enabled := mapping.Enabled
+	return db.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(mapping).Error; err != nil {
+			return err
+		}
+		if !enabled {
+			mapping.Enabled = false
+			return tx.Model(mapping).Update("enabled", false).Error
+		}
+		return nil
+	})
 }
 
 // UpdateMapping updates a mapping configuration
@@ -238,8 +250,7 @@ func (db *DB) UpsertMapping(mapping *Mapping) error {
 	var existing Mapping
 	err := db.DB.Where("name = ?", mapping.Name).First(&existing).Error
 	if err == gorm.ErrRecordNotFound {
-		// Create new
-		return db.DB.Create(mapping).Error
+		return db.CreateMapping(mapping)
 	}
 	if err != nil {
 		return err

@@ -30,3 +30,28 @@ func TestGetOrCreateSettingPersists(t *testing.T) {
 		t.Fatalf("second = %q, calls = %d, err = %v", second, calls, err)
 	}
 }
+
+func TestCreateMappingKeepsDisabled(t *testing.T) {
+	db, err := New(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+
+	off := &Mapping{Name: "off", Source: "/s", Target: "/t", Extensions: "mkv", Enabled: false}
+	on := &Mapping{Name: "on", Source: "/s", Target: "/t", Extensions: "mkv", Enabled: true}
+	for _, m := range []*Mapping{off, on} {
+		if err := db.CreateMapping(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := db.GetMappingByName("off")
+	if err != nil || got.Enabled {
+		t.Fatalf("disabled mapping stored as enabled=%v, err=%v", got.Enabled, err)
+	}
+	got, err = db.GetMappingByName("on")
+	if err != nil || !got.Enabled {
+		t.Fatalf("enabled mapping stored as enabled=%v, err=%v", got.Enabled, err)
+	}
+}
