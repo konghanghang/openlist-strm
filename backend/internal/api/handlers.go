@@ -230,6 +230,7 @@ func (s *Server) handleGetConfigs(c *gin.Context) {
 			Mode:               m.Mode,
 			STRMMode:           m.STRMMode,
 			ForceRefresh:       m.ForceRefresh,
+			CleanStale:         m.CleanStale,
 			CronExpr:           m.CronExpr,
 			Enabled:            m.Enabled,
 		})
@@ -456,6 +457,7 @@ type MappingRequest struct {
 	Mode               string   `json:"mode"`
 	STRMMode           string   `json:"strm_mode"`
 	ForceRefresh       *bool    `json:"force_refresh"`
+	CleanStale         *bool    `json:"clean_stale"`
 	CronExpr           string   `json:"cron_expr"`
 	Enabled            *bool    `json:"enabled"`
 }
@@ -472,6 +474,7 @@ type MappingResponse struct {
 	Mode               string   `json:"mode"`
 	STRMMode           string   `json:"strm_mode"`
 	ForceRefresh       bool     `json:"force_refresh"`
+	CleanStale         bool     `json:"clean_stale"`
 	CronExpr           string   `json:"cron_expr"`
 	Enabled            bool     `json:"enabled"`
 }
@@ -513,6 +516,10 @@ func (s *Server) handleCreateMapping(c *gin.Context) {
 	if req.ForceRefresh != nil {
 		forceRefresh = *req.ForceRefresh
 	}
+	cleanStale := false
+	if req.CleanStale != nil {
+		cleanStale = *req.CleanStale
+	}
 
 	// Validate mode
 	if req.Mode != "incremental" && req.Mode != "full" {
@@ -543,6 +550,7 @@ func (s *Server) handleCreateMapping(c *gin.Context) {
 		Mode:               req.Mode,
 		STRMMode:           req.STRMMode,
 		ForceRefresh:       forceRefresh,
+		CleanStale:         cleanStale,
 		CronExpr:           req.CronExpr,
 		Enabled:            enabled,
 	}
@@ -576,6 +584,7 @@ func (s *Server) handleCreateMapping(c *gin.Context) {
 		Mode:               mapping.Mode,
 		STRMMode:           mapping.STRMMode,
 		ForceRefresh:       mapping.ForceRefresh,
+		CleanStale:         mapping.CleanStale,
 		CronExpr:           mapping.CronExpr,
 		Enabled:            mapping.Enabled,
 	})
@@ -657,6 +666,9 @@ func (s *Server) handleUpdateMapping(c *gin.Context) {
 	if req.ForceRefresh != nil {
 		existing.ForceRefresh = *req.ForceRefresh
 	}
+	if req.CleanStale != nil {
+		existing.CleanStale = *req.CleanStale
+	}
 
 	if s.nameTaken(c, existing.Name, existing.ID) {
 		return
@@ -685,6 +697,7 @@ func (s *Server) handleUpdateMapping(c *gin.Context) {
 		Mode:               existing.Mode,
 		STRMMode:           existing.STRMMode,
 		ForceRefresh:       existing.ForceRefresh,
+		CleanStale:         existing.CleanStale,
 		CronExpr:           existing.CronExpr,
 		Enabled:            existing.Enabled,
 	})

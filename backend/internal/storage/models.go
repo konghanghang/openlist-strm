@@ -46,6 +46,7 @@ type Mapping struct {
 	Mode               string `gorm:"default:incremental"`                 // incremental or full
 	STRMMode           string `gorm:"column:strm_mode;default:alist_path"` // alist_path or http_url
 	ForceRefresh       bool   `gorm:"default:false"`                       // 是否强制刷新 Alist 缓存
+	CleanStale         bool   `gorm:"default:false"`                       // 增量模式是否清理源端已不存在的文件
 	Enabled            bool   `gorm:"default:true"`                        // 是否启用
 	CronExpr           string `gorm:"default:"`                            // Cron 表达式，为空则不启用定时
 	CreatedAt          time.Time

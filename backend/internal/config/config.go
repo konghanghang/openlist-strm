@@ -42,6 +42,7 @@ type MappingConfig struct {
 	Mode               string
 	STRMMode           string
 	ForceRefresh       bool
+	CleanStale         bool
 	Enabled            bool
 	CronExpr           string
 }

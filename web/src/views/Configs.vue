@@ -214,6 +214,10 @@
           </el-radio-group>
         </el-form-item>
 
+        <el-form-item v-if="formData.mode === 'incremental'" label="清理失效文件" prop="clean_stale">
+          <el-switch v-model="formData.clean_stale" />
+        </el-form-item>
+
         <el-form-item label="STRM内容" prop="strm_mode">
           <el-radio-group v-model="formData.strm_mode">
             <el-radio value="alist_path">Alist路径（配合MediaWarp使用）</el-radio>
@@ -394,6 +398,7 @@ const formData = reactive({
   mode: 'incremental',
   strm_mode: 'alist_path',
   force_refresh: false,
+  clean_stale: false,
   cron_expr: '',
   enabled: true
 })
@@ -476,6 +481,7 @@ const showEditDialog = (config) => {
   formData.mode = config.mode
   formData.strm_mode = config.strm_mode || 'alist_path'
   formData.force_refresh = config.force_refresh || false
+  formData.clean_stale = config.clean_stale || false
   formData.cron_expr = config.cron_expr || ''
   formData.enabled = config.enabled
   parseCronExpr(config.cron_expr || '')
@@ -642,6 +648,7 @@ const resetForm = () => {
   formData.mode = 'incremental'
   formData.strm_mode = 'alist_path'
   formData.force_refresh = false
+  formData.clean_stale = false
   formData.cron_expr = ''
   formData.enabled = true
 
@@ -684,6 +691,7 @@ const handleSubmit = async () => {
       mode: formData.mode,
       strm_mode: formData.strm_mode,
       force_refresh: formData.force_refresh,
+      clean_stale: formData.clean_stale,
       cron_expr: formData.cron_expr,
       enabled: formData.enabled
     }

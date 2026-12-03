@@ -183,6 +183,7 @@ func (s *Scheduler) RunMapping(ctx context.Context, mapping config.MappingConfig
 		Mode:               mapping.Mode,
 		STRMMode:           mapping.STRMMode,
 		ForceRefresh:       mapping.ForceRefresh,
+		CleanStale:         mapping.CleanStale,
 	})
 
 	// Update task record
@@ -265,6 +266,7 @@ func toMappingConfig(mapping *storage.Mapping, mode string) config.MappingConfig
 		Mode:               mode,
 		STRMMode:           mapping.STRMMode,
 		ForceRefresh:       mapping.ForceRefresh,
+		CleanStale:         mapping.CleanStale,
 		Enabled:            mapping.Enabled,
 	}
 }

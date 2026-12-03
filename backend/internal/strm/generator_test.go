@@ -159,3 +159,40 @@ func TestGenerateFullRemovesStaleDownloads(t *testing.T) {
 		t.Fatal("only stale download-extension files should be removed")
 	}
 }
+
+func TestGenerateIncrementalCleanStale(t *testing.T) {
+	target := t.TempDir()
+	keep := filepath.Join(target, "keep.strm")
+	stale := filepath.Join(target, "gone.strm")
+	for _, p := range []string{keep, stale} {
+		writeFile(t, p)
+	}
+
+	g := NewGenerator(&fakeAlist{files: []alist.FileItem{{Name: "keep.mkv", Path: "/media/keep.mkv"}}})
+	res, err := g.Generate(context.Background(), GenerateOptions{
+		SourcePath: "/media", TargetPath: target, Mode: "incremental", STRMMode: "alist_path", CleanStale: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.FilesDeleted != 1 || res.FilesSkipped != 1 || exists(stale) || !exists(keep) {
+		t.Fatalf("deleted=%d skipped=%d, want stale removed and existing kept", res.FilesDeleted, res.FilesSkipped)
+	}
+}
+
+func TestGenerateIncrementalCleanStaleSkipsEmptyScan(t *testing.T) {
+	target := t.TempDir()
+	old := filepath.Join(target, "movie.strm")
+	writeFile(t, old)
+
+	g := NewGenerator(&fakeAlist{})
+	res, err := g.Generate(context.Background(), GenerateOptions{
+		SourcePath: "/media", TargetPath: target, Mode: "incremental", STRMMode: "alist_path", CleanStale: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.FilesDeleted != 0 || !exists(old) {
+		t.Fatal("empty scan must not trigger incremental cleanup")
+	}
+}

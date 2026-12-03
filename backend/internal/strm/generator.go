@@ -44,6 +44,7 @@ type GenerateOptions struct {
 	Mode               string   // incremental or full
 	STRMMode           string   // alist_path or http_url
 	ForceRefresh       bool     // force refresh Alist cache
+	CleanStale         bool     // 增量模式也清理源端已不存在的文件
 }
 
 // GenerateResult represents the result of generation
@@ -103,8 +104,8 @@ func (g *Generator) Generate(ctx context.Context, opts GenerateOptions) (*Genera
 		return result, err
 	}
 
-	// full 模式：删除源端已不存在的 .strm 与下载类文件，其他本地文件保留
-	if opts.Mode == "full" {
+	// 删除源端已不存在的 .strm 与下载类文件，其他本地文件保留
+	if g.shouldClean(opts, len(files), traceID) {
 		expected := make(map[string]struct{}, len(jobs))
 		for _, j := range jobs {
 			expected[j.localPath] = struct{}{}
@@ -115,10 +116,25 @@ func (g *Generator) Generate(ctx context.Context, opts GenerateOptions) (*Genera
 		if err != nil {
 			result.Errors = append(result.Errors, fmt.Errorf("failed to remove stale files: %w", err))
 		}
-		log.Printf("[TraceID: %s] Full mode cleanup: removed %d stale files under %s", traceID, deleted, opts.TargetPath)
+		log.Printf("[TraceID: %s] Cleanup (mode=%s): removed %d stale files under %s", traceID, opts.Mode, deleted, opts.TargetPath)
 	}
 
 	return result, nil
+}
+
+// shouldClean full 模式总是清理；增量模式需开启 CleanStale，且扫描结果为空时跳过，防止列表异常时误删整个目录
+func (g *Generator) shouldClean(opts GenerateOptions, scanned int, traceID string) bool {
+	if opts.Mode == "full" {
+		return true
+	}
+	if !opts.CleanStale {
+		return false
+	}
+	if scanned == 0 {
+		log.Printf("[TraceID: %s] Incremental cleanup skipped: scan returned 0 files", traceID)
+		return false
+	}
+	return true
 }
 
 // job 表示一个待处理的源文件：生成 STRM 或直接下载
