@@ -21,14 +21,16 @@ alist:
 # API configuration
 api:
   enabled: true
-  token: ""  # Optional: set API token for authentication
+  token: ""  # 可选：外部调用 API 使用的 Token；启用登录且未配置时，仅 /api/webhook 免鉴权
   timeout: 300  # seconds
 
 # Web UI configuration
 web:
   enabled: true
-  username: "admin"  # Not used in current version
-  password: "admin123"  # Not used in current version
+  # Web UI 登录账号；username 与 password 均非空时启用登录，password 留空则关闭登录
+  # 请务必修改默认密码；修改后重启生效，已登录的会话会失效
+  username: "admin"
+  password: "admin123"
 
 # Logging configuration
 log:

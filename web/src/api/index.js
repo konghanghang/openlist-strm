@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { authState } from '../auth'
 
 const TOKEN_KEY = 'api_token'
 
@@ -53,7 +54,14 @@ api.interceptors.response.use(
       error.message = backendMsg
     }
     if (error.response?.status === 401) {
-      error.message = 'API Token 无效或未设置，请点击右上角钥匙图标填写'
+      // 已启用登录时会话失效，回到登录页；否则提示填写 API Token
+      if (authState.enabled) {
+        authState.authenticated = false
+        const redirect = encodeURIComponent(window.location.pathname + window.location.search)
+        window.location.assign(`/login?redirect=${redirect}`)
+      } else {
+        error.message = 'API Token 无效或未设置，请点击右上角钥匙图标填写'
+      }
     }
     console.error('API Error:', error)
     return Promise.reject(error)

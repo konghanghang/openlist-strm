@@ -1,9 +1,12 @@
 package api
 
 import (
+	"time"
+
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 
+	"github.com/konghanghang/openlist-strm/internal/auth"
 	"github.com/konghanghang/openlist-strm/internal/config"
 	"github.com/konghanghang/openlist-strm/internal/scheduler"
 	"github.com/konghanghang/openlist-strm/internal/storage"
@@ -16,10 +19,12 @@ type Server struct {
 	db        *storage.DB
 	router    *gin.Engine
 	version   string
+	auth      *auth.Manager
+	now       func() time.Time
 }
 
 // NewServer creates a new API server
-func NewServer(cfg *config.Config, sched *scheduler.Scheduler, db *storage.DB, version string) *Server {
+func NewServer(cfg *config.Config, sched *scheduler.Scheduler, db *storage.DB, version string, authMgr *auth.Manager) *Server {
 	// Set Gin mode
 	if cfg.Log.Level != "debug" {
 		gin.SetMode(gin.ReleaseMode)
@@ -42,6 +47,8 @@ func NewServer(cfg *config.Config, sched *scheduler.Scheduler, db *storage.DB, v
 		db:        db,
 		router:    router,
 		version:   version,
+		auth:      authMgr,
+		now:       time.Now,
 	}
 
 	s.setupRoutes()
@@ -54,13 +61,18 @@ func (s *Server) setupRoutes() {
 	// Health check
 	s.router.GET("/health", s.handleHealth)
 
+	// 登录相关接口不经过鉴权中间件
+	authGroup := s.router.Group("/api/auth")
+	{
+		authGroup.POST("/login", s.handleLogin)
+		authGroup.POST("/logout", s.handleLogout)
+		authGroup.GET("/status", s.handleAuthStatus)
+	}
+
 	// API routes
 	api := s.router.Group("/api")
 	{
-		// Apply token auth middleware if token is set
-		if s.cfg.API.Token != "" {
-			api.Use(s.tokenAuthMiddleware())
-		}
+		api.Use(s.tokenAuthMiddleware())
 
 		// Task routes
 		api.POST("/generate", s.handleGenerate)

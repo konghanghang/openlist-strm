@@ -32,9 +32,10 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 5. 创建 Alist 客户端并执行 `Ping`
 6. 创建 STRM 生成器
 7. 创建并启动调度器，调度器会从数据库读取映射配置和 Cron 表达式
-8. 创建 Gin API 服务
-9. 如果启用了 Web UI，则注册前端静态资源路由
-10. 启动 HTTP 服务并等待退出信号
+8. 读取或生成会话签名密钥，创建登录管理器，并输出登录开启状态与默认密码、未配置 `api.token` 等警告
+9. 创建 Gin API 服务
+10. 如果启用了 Web UI，则注册前端静态资源路由
+11. 启动 HTTP 服务并等待退出信号
 
 ## 3. 核心模块
 
@@ -54,7 +55,7 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 当前稳定事实：
 
 - 路径映射不再从 YAML 读取，而是由 Web UI 写入 SQLite
-- `web.username` 和 `web.password` 目前仍存在于配置中，但当前版本未形成真正的前端登录边界
+- `web.username` 与 `web.password` 均非空时启用 Web UI 登录（单管理员），`web.password` 为空则关闭登录
 - `media_server` 配置用于任务完成后的 Emby/Jellyfin 通知
 - 配置 `log.file` 后，标准库 `log` 与 `logger` 输出都会写入该文件，并按 `max_size`（MB）/`max_backups` 轮转
 
@@ -69,7 +70,7 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 
 - 管理 SQLite 连接
 - 自动迁移表结构
-- 提供 `files`、`tasks`、`mappings`、`users` 四类数据访问
+- 提供 `files`、`tasks`、`mappings`、`users`、`settings` 数据访问；`settings` 保存会话签名密钥等系统级键值，`users` 表当前未使用
 
 当前稳定事实：
 
@@ -146,7 +147,15 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 职责：
 
 - 提供健康检查、任务查询、映射配置管理、Webhook 触发、状态查询
-- 在配置了 `api.token` 时启用 Token 鉴权，接受 `X-API-Token`、`Authorization: <token>` 与 `Authorization: Bearer <token>`；Web UI 通过右上角钥匙图标把 Token 存入浏览器 `localStorage`
+- `/api` 统一经鉴权中间件（`/api/auth/*` 除外）：
+  - 携带有效登录会话直接放行
+  - 配置了 `api.token` 时 Token 正确放行，接受 `X-API-Token`、`Authorization: <token>` 与 `Authorization: Bearer <token>`
+  - 未配置 `api.token`：未启用登录时全部放行；启用登录时仅 `/api/webhook` 免鉴权
+- 登录接口：`POST /api/auth/login`、`POST /api/auth/logout`、`GET /api/auth/status`
+  - 会话为无状态签名凭证，存于 `HttpOnly`、`SameSite=Lax` Cookie `openlist-strm_session`，有效期 7 天；HTTPS 或 `X-Forwarded-Proto: https` 时附加 `Secure`
+  - 签名密钥首次启动时生成并存入 `settings` 表，并与账号密码共同派生，修改密码后旧会话失效
+  - 登录失败固定延迟 1 秒并记录日志
+- Web UI：启用登录时由路由守卫跳转 `/login`，接口返回 401 时回到登录页；未启用登录时通过右上角钥匙图标把 API Token 存入浏览器 `localStorage`
 
 当前稳定事实：
 
@@ -246,7 +255,7 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
   - 全局参数来自 YAML
   - 映射配置来自 SQLite
 - 当前数据库使用 SQLite，且依赖 GORM 自动迁移
-- 当前 API 认证是可选 Token 鉴权，不是完整用户权限体系
+- 当前认证是单管理员登录 + 可选 API Token，不是完整用户权限体系
 - 当前 Web UI 是单页应用，由 Go 进程直接托管
 - 当前媒体服务器通知支持 Emby / Jellyfin 两类目标
 

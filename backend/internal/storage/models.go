@@ -63,6 +63,14 @@ type User struct {
 	UpdatedAt    time.Time
 }
 
+// Setting 存储需要跨重启保持的系统级键值，如会话签名密钥
+type Setting struct {
+	Key       string `gorm:"primarykey"`
+	Value     string `gorm:"not null"`
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 // TableName specifies custom table names
 func (File) TableName() string {
 	return "files"
@@ -78,4 +86,8 @@ func (Mapping) TableName() string {
 
 func (User) TableName() string {
 	return "users"
+}
+
+func (Setting) TableName() string {
+	return "settings"
 }

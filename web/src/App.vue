@@ -1,5 +1,6 @@
 <template>
-  <el-container class="app-container">
+  <router-view v-if="route.meta.public" />
+  <el-container v-else-if="authState.loaded" class="app-container">
     <el-aside :width="isNarrow ? '64px' : '200px'" class="sidebar">
       <div class="logo">
         <h2>{{ isNarrow ? 'OS' : 'OpenList-STRM' }}</h2>
@@ -32,8 +33,21 @@
       <el-header class="header">
         <div class="header-title">{{ pageTitle }}</div>
         <div class="header-actions">
-          <ApiTokenSetting />
+          <ApiTokenSetting v-if="!authState.enabled" />
           <ThemeSwitcher />
+          <el-dropdown v-if="authState.authenticated" trigger="click" @command="handleUserCommand">
+            <el-button circle class="user-button" :title="authState.username">
+              <el-icon><UserFilled /></el-icon>
+            </el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item disabled>{{ authState.username }}</el-dropdown-item>
+                <el-dropdown-item command="logout" divided>
+                  <el-icon><SwitchButton /></el-icon>退出登录
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
       </el-header>
       <el-main class="main-content">
@@ -45,13 +59,27 @@
 
 <script setup>
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { UserFilled, SwitchButton } from '@element-plus/icons-vue'
+import { authState, logout } from './auth'
 import ThemeSwitcher from './components/ThemeSwitcher.vue'
 import ApiTokenSetting from './components/ApiTokenSetting.vue'
 import { useNarrow } from './composables/useBreakpoint'
 
 const route = useRoute()
+const router = useRouter()
 const isNarrow = useNarrow()
+
+const handleUserCommand = async (command) => {
+  if (command !== 'logout') return
+  try {
+    await logout()
+    router.replace('/login')
+  } catch (error) {
+    ElMessage.error(`退出登录失败：${error.message}`)
+  }
+}
 
 const pageTitle = computed(() => {
   const titles = {
@@ -122,6 +150,12 @@ const pageTitle = computed(() => {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.user-button {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 .main-content {

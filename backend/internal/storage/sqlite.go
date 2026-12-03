@@ -8,6 +8,7 @@ import (
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
 )
 
@@ -33,7 +34,7 @@ func New(dbPath string) (*DB, error) {
 	}
 
 	// Auto migrate
-	if err := db.AutoMigrate(&File{}, &Task{}, &Mapping{}, &User{}); err != nil {
+	if err := db.AutoMigrate(&File{}, &Task{}, &Mapping{}, &User{}, &Setting{}); err != nil {
 		return nil, fmt.Errorf("failed to migrate database: %w", err)
 	}
 
@@ -130,6 +131,30 @@ func (db *DB) FailRunningTasks(reason string) (int64, error) {
 		"completed_at": time.Now(),
 	})
 	return res.RowsAffected, res.Error
+}
+
+// GetOrCreateSetting 读取键值；不存在时用 gen 生成并写入，并发首次写入以先写入者为准
+func (db *DB) GetOrCreateSetting(key string, gen func() (string, error)) (string, error) {
+	var setting Setting
+	err := db.DB.Where("key = ?", key).First(&setting).Error
+	if err == nil {
+		return setting.Value, nil
+	}
+	if err != gorm.ErrRecordNotFound {
+		return "", err
+	}
+
+	value, err := gen()
+	if err != nil {
+		return "", err
+	}
+	if err := db.DB.Clauses(clause.OnConflict{DoNothing: true}).Create(&Setting{Key: key, Value: value}).Error; err != nil {
+		return "", err
+	}
+	if err := db.DB.Where("key = ?", key).First(&setting).Error; err != nil {
+		return "", err
+	}
+	return setting.Value, nil
 }
 
 // CreateUser creates a new user

@@ -108,6 +108,12 @@ database:
 
 Path mappings are managed via the Web UI, not in the config file. See [config.example.yaml](./configs/config.example.yaml) for the full configuration reference.
 
+## Login
+
+When both `web.username` and `web.password` are non-empty, the Web UI requires login with those credentials; leave `web.password` empty to disable login. Password changes take effect after restart and invalidate existing sessions.
+
+> Upgrading: the config template ships with `admin` / `admin123`, so a login page will appear after upgrading — sign in with the credentials in your config file and change the default password. With login enabled and no `api.token`, only `/api/webhook` stays unauthenticated; scripts calling other APIs (e.g. `/api/generate`) need `api.token`.
+
 ## STRM Modes
 
 | Mode | STRM Content | Use Case |
@@ -132,7 +138,7 @@ curl -X POST http://localhost:8080/api/webhook \
   -d '{"path": "/aliyun/movies/new-movie.mp4", "event": "file.upload"}'
 ```
 
-If API Token is configured, requests must include the `X-API-Token: <token>` or `Authorization: Bearer <token>` header; in the Web UI, click the key icon at the top right to enter the token.
+If API Token is configured, requests must include the `X-API-Token: <token>` or `Authorization: Bearer <token>` header. With login disabled, enter the token via the key icon at the top right of the Web UI; with login enabled, the Web UI uses the login session instead.
 
 For detailed API and Webhook usage, see the [Webhook Integration Guide](./deployments/WEBHOOK.md).
 

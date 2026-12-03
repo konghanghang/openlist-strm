@@ -2,15 +2,19 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"flag"
 	"fmt"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/konghanghang/openlist-strm/internal/alist"
 	"github.com/konghanghang/openlist-strm/internal/api"
+	"github.com/konghanghang/openlist-strm/internal/auth"
 	"github.com/konghanghang/openlist-strm/internal/config"
 	"github.com/konghanghang/openlist-strm/internal/logger"
 	"github.com/konghanghang/openlist-strm/internal/scheduler"
@@ -96,8 +100,14 @@ func main() {
 	}
 	defer sched.Stop()
 
+	authMgr, err := newAuthManager(cfg, db)
+	if err != nil {
+		logger.Error.Printf("Failed to initialize auth: %v", err)
+		os.Exit(1)
+	}
+
 	// Create API server
-	apiServer := api.NewServer(cfg, sched, db, version)
+	apiServer := api.NewServer(cfg, sched, db, version, authMgr)
 
 	// Register Web UI routes
 	if cfg.Web.Enabled {
@@ -135,4 +145,36 @@ func main() {
 	<-sigChan
 
 	logger.Info.Println("Shutting down gracefully...")
+}
+
+// sessionTTL Web UI 登录会话有效期
+const sessionTTL = 7 * 24 * time.Hour
+
+// newAuthManager 读取或生成会话签名密钥并创建登录管理器，同时输出鉴权相关的启动提示
+func newAuthManager(cfg *config.Config, db *storage.DB) (*auth.Manager, error) {
+	secret, err := db.GetOrCreateSetting("session_secret", func() (string, error) {
+		buf := make([]byte, 32)
+		if _, err := rand.Read(buf); err != nil {
+			return "", err
+		}
+		return hex.EncodeToString(buf), nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to load session secret: %w", err)
+	}
+
+	mgr := auth.NewManager([]byte(secret), cfg.Web.Username, cfg.Web.Password, sessionTTL)
+	if !mgr.Enabled() {
+		logger.Warn.Println("Web UI login is DISABLED (web.username or web.password is empty)")
+		return mgr, nil
+	}
+
+	logger.Info.Printf("Web UI login enabled for user: %s", cfg.Web.Username)
+	if cfg.Web.Password == "admin123" {
+		logger.Warn.Println("Web UI is using the default password admin123, please change web.password")
+	}
+	if cfg.API.Token == "" {
+		logger.Warn.Println("api.token is empty: /api/webhook accepts unauthenticated requests, other APIs require login; set api.token for external callers")
+	}
+	return mgr, nil
 }

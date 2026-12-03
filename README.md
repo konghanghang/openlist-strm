@@ -108,6 +108,12 @@ database:
 
 路径映射通过 Web UI 管理，不在配置文件中设置。完整配置参考 [config.example.yaml](./configs/config.example.yaml)。
 
+## 登录
+
+`web.username` 与 `web.password` 均非空时，Web UI 需要登录，账号密码即配置文件中的这两项；`web.password` 留空则关闭登录。修改密码后重启生效，已登录的会话会失效。
+
+> 从旧版本升级：配置模板默认带有 `admin` / `admin123`，升级后会出现登录页，请用配置文件中的账号登录并尽快修改默认密码。启用登录后，如未配置 `api.token`，只有 `/api/webhook` 保持免鉴权；用脚本直接调用其他接口（如 `/api/generate`）需要配置 `api.token`。
+
 ## STRM 模式
 
 | 模式 | STRM 内容 | 适用场景 |
@@ -132,7 +138,7 @@ curl -X POST http://localhost:8080/api/webhook \
   -d '{"path": "/aliyun/movies/new-movie.mp4", "event": "file.upload"}'
 ```
 
-如配置了 API Token，请求需携带 `X-API-Token: <token>` 或 `Authorization: Bearer <token>` 头；Web UI 点击右上角钥匙图标填写 Token。
+如配置了 API Token，请求需携带 `X-API-Token: <token>` 或 `Authorization: Bearer <token>` 头。未启用登录时，Web UI 点击右上角钥匙图标填写 Token；启用登录后 Web UI 使用登录会话，无需填写。
 
 详细 API 和 Webhook 用法见 [Webhook 集成指南](./deployments/WEBHOOK.md)。
 
