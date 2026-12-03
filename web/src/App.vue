@@ -1,68 +1,70 @@
 <template>
-  <router-view v-if="route.meta.public" />
-  <div v-else-if="authState.loaded" class="shell" :class="{ narrow: isNarrow }">
-    <aside class="sidebar">
-      <div class="brand">
-        <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span v-if="!isNarrow" class="brand-name">OpenList-STRM</span>
-      </div>
-
-      <nav class="nav" aria-label="主导航">
-        <router-link
-          v-for="item in navItems"
-          :key="item.path"
-          :to="item.path"
-          class="nav-link"
-          :class="{ active: route.path === item.path }"
-          :title="item.label"
-        >
-          <el-icon><component :is="item.icon" /></el-icon>
-          <span v-if="!isNarrow">{{ item.label }}</span>
-        </router-link>
-      </nav>
-
-      <div v-if="!isNarrow && mappingStore.list.length" class="libraries">
-        <div class="libraries-title">媒体库</div>
-        <router-link
-          v-for="m in mappingStore.list"
-          :key="m.id"
-          to="/configs"
-          class="library"
-          :class="{ disabled: !m.enabled }"
-          :style="mappingColorVars(m.id)"
-          :title="m.enabled ? m.name : `${m.name}（已停用）`"
-        >
-          <span class="swatch"></span>
-          <span class="library-name">{{ m.name }}</span>
-        </router-link>
-      </div>
-    </aside>
-
-    <div class="content">
-      <header class="topbar">
-        <h1 class="page-title">{{ pageTitle }}</h1>
-        <div class="topbar-actions">
-          <ApiTokenSetting v-if="!authState.enabled" />
-          <el-dropdown v-if="authState.authenticated" trigger="click" @command="handleUserCommand">
-            <el-button class="user-button">
-              <el-icon><UserFilled /></el-icon>
-              <span v-if="!isNarrow">{{ authState.username }}</span>
-            </el-button>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item command="logout">
-                  <el-icon><SwitchButton /></el-icon>退出登录
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
+  <el-config-provider :locale="zhCn">
+    <router-view v-if="route.meta.public" />
+    <div v-else-if="authState.loaded" class="shell" :class="{ narrow: isNarrow }">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span v-if="!isNarrow" class="brand-name">OpenList-STRM</span>
         </div>
-      </header>
-      <main class="main">
-        <router-view />
-      </main>
+
+        <nav class="nav" aria-label="主导航">
+          <router-link
+            v-for="item in navItems"
+            :key="item.path"
+            :to="item.path"
+            class="nav-link"
+            :class="{ active: route.path === item.path }"
+            :title="item.label"
+          >
+            <el-icon><component :is="item.icon" /></el-icon>
+            <span v-if="!isNarrow">{{ item.label }}</span>
+          </router-link>
+        </nav>
+
+        <div v-if="!isNarrow && mappingStore.list.length" class="libraries">
+          <div class="libraries-title">媒体库</div>
+          <router-link
+            v-for="m in mappingStore.list"
+            :key="m.id"
+            to="/configs"
+            class="library"
+            :class="{ disabled: !m.enabled }"
+            :style="mappingColorVars(m.id)"
+            :title="m.enabled ? m.name : `${m.name}（已停用）`"
+          >
+            <span class="swatch"></span>
+            <span class="library-name">{{ m.name }}</span>
+          </router-link>
+        </div>
+      </aside>
+
+      <div class="content">
+        <header class="topbar">
+          <h1 class="page-title">{{ pageTitle }}</h1>
+          <div class="topbar-actions">
+            <ApiTokenSetting v-if="!authState.enabled" />
+            <el-dropdown v-if="authState.authenticated" trigger="click" @command="handleUserCommand">
+              <el-button class="user-button">
+                <el-icon><UserFilled /></el-icon>
+                <span v-if="!isNarrow">{{ authState.username }}</span>
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="logout">
+                    <el-icon><SwitchButton /></el-icon>退出登录
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </div>
+        </header>
+        <main class="main">
+          <router-view />
+        </main>
+      </div>
     </div>
-  </div>
+  </el-config-provider>
 </template>
 
 <script setup>
@@ -70,6 +72,7 @@ import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Odometer, List, Setting, UserFilled, SwitchButton } from '@element-plus/icons-vue'
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import ApiTokenSetting from './components/ApiTokenSetting.vue'
 import { useNarrow } from './composables/useBreakpoint'
 import { authState, logout } from './auth'
