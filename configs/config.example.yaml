@@ -11,6 +11,7 @@ alist:
   token: "your-alist-token-here"
   sign_enabled: false
   timeout: 30  # 秒；也可写带单位的时长，如 "30s"
+  download_timeout: 600  # 直接下载单个文件的超时（秒），与上面的 API 超时相互独立
 
 # Note: Path mappings are now managed via Web UI and stored in database
 # Use the Web UI (http://localhost:8080) to create and manage your mappings

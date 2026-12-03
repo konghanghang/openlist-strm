@@ -544,3 +544,18 @@ func TestClient_DownloadFile(t *testing.T) {
 		t.Fatalf("content = %q", buf.String())
 	}
 }
+
+func TestDownloadTimeoutIndependentOfAPITimeout(t *testing.T) {
+	client := NewClient("http://localhost:5244", "", false, 30)
+	if client.downloadClient.Timeout != DefaultDownloadTimeout {
+		t.Fatalf("default download timeout = %v", client.downloadClient.Timeout)
+	}
+	client.SetDownloadTimeout(1800)
+	if client.downloadClient.Timeout != 30*time.Minute || client.httpClient.Timeout != 30*time.Second {
+		t.Fatalf("download = %v, api = %v", client.downloadClient.Timeout, client.httpClient.Timeout)
+	}
+	client.SetDownloadTimeout(0)
+	if client.downloadClient.Timeout != 30*time.Minute {
+		t.Fatal("non-positive value must keep current timeout")
+	}
+}

@@ -108,7 +108,7 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 当前稳定事实：
 
 - 先完成 Alist 递归扫描，扫描失败时不改动目标目录
-- 映射可配置 `download_extensions`：命中的文件不生成 STRM，而是经 Alist 直链下载到目标目录同名路径（先写临时文件再改名，不携带 Alist Token），计入 `files_downloaded`；与媒体扩展名重叠时 API 返回 `400`
+- 映射可配置 `download_extensions`：命中的文件不生成 STRM，而是经 Alist 直链下载到目标目录同名路径（先写临时文件再改名，不携带 Alist Token；使用独立的下载超时 `alist.download_timeout`，默认 10 分钟，其余 Alist 请求使用 `alist.timeout`），计入 `files_downloaded`；与媒体扩展名重叠时 API 返回 `400`
 - `full` 模式覆盖写入全部 `.strm` 和下载文件，再删除源端已不存在的 `.strm` 与 `download_extensions` 类文件，并清理因此变空的子目录；其他本地文件（如刮削生成但未配置为下载扩展名的 nfo、海报）保留，删除数计入 `files_deleted`。注意：配置为下载扩展名的本地文件若在源端不存在，会被视为失效删除
 - `incremental` 模式下，目标 `.strm` 已存在则直接跳过；映射开启 `clean_stale`（默认关闭）时，按 `full` 模式相同规则清理失效文件，但扫描结果为 0 个文件时跳过清理，防止列表异常时误删整个目录
 - 扩展名匹配不区分大小写；API 写入和执行时都会去掉空格与前导点、转小写并去重，规范化后为空时创建/更新返回 `400`

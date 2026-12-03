@@ -78,6 +78,7 @@ func main() {
 		cfg.Alist.SignEnabled,
 		cfg.Alist.Timeout,
 	)
+	alistClient.SetDownloadTimeout(cfg.Alist.DownloadTimeout)
 	logger.Info.Printf("Alist client created: %s", cfg.Alist.URL)
 
 	// Test Alist connection

@@ -19,7 +19,12 @@ type Client struct {
 	signEnable bool
 	timeout    time.Duration
 	httpClient *http.Client
+	// downloadClient 仅用于直接下载文件内容，超时独立于普通 API 请求
+	downloadClient *http.Client
 }
+
+// DefaultDownloadTimeout 未配置 alist.download_timeout 时单个文件下载的超时
+const DefaultDownloadTimeout = 10 * time.Minute
 
 // NewClient creates a new Alist client
 func NewClient(baseURL, token string, signEnable bool, timeout time.Duration) *Client {
@@ -31,6 +36,16 @@ func NewClient(baseURL, token string, signEnable bool, timeout time.Duration) *C
 		httpClient: &http.Client{
 			Timeout: normalizeTimeout(timeout),
 		},
+		downloadClient: &http.Client{
+			Timeout: DefaultDownloadTimeout,
+		},
+	}
+}
+
+// SetDownloadTimeout 设置单个文件下载的超时；非正值保持默认
+func (c *Client) SetDownloadTimeout(timeout time.Duration) {
+	if timeout > 0 {
+		c.downloadClient.Timeout = normalizeTimeout(timeout)
 	}
 }
 
@@ -147,7 +162,7 @@ func (c *Client) DownloadFile(ctx context.Context, filePath string, w io.Writer)
 		return fmt.Errorf("failed to create download request: %w", err)
 	}
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.downloadClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("failed to download %s: %w", filePath, err)
 	}

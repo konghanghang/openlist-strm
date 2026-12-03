@@ -29,6 +29,8 @@ type AlistConfig struct {
 	Token       string        `mapstructure:"token"`
 	SignEnabled bool          `mapstructure:"sign_enabled"`
 	Timeout     time.Duration `mapstructure:"timeout"`
+	// DownloadTimeout 直接下载单个文件的超时，为 0 时使用默认值
+	DownloadTimeout time.Duration `mapstructure:"download_timeout"`
 }
 
 // MappingConfig represents path mapping configuration (internal use, not from YAML)
