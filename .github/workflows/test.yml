@@ -10,8 +10,7 @@ on:
     paths:
       - 'backend/**'
       - 'web/**'
-      - 'Dockerfile'
-      - 'docker-entrypoint.sh'
+      - 'deployments/docker/**'
       - '.github/workflows/test.yml'
   pull_request:
     branches:
@@ -22,8 +21,7 @@ on:
     paths:
       - 'backend/**'
       - 'web/**'
-      - 'Dockerfile'
-      - 'docker-entrypoint.sh'
+      - 'deployments/docker/**'
       - '.github/workflows/test.yml'
 
 jobs:
@@ -44,12 +42,11 @@ jobs:
           filters: |
             backend:
               - 'backend/**'
-              - 'Dockerfile'
-              - 'docker-entrypoint.sh'
+              - 'deployments/docker/**'
               - '.github/workflows/test.yml'
             web:
               - 'web/**'
-              - 'Dockerfile'
+              - 'deployments/docker/**'
               - '.github/workflows/test.yml'
 
   test-backend:

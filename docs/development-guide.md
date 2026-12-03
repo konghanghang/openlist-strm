@@ -61,7 +61,7 @@ go test ./...
 go build ./...
 ```
 
-如果仓库已安装 `golangci-lint`，再补：
+如果仓库已安装 `golangci-lint`，在后端目录补跑（配置文件位于后端目录的 `.golangci.yml`）：
 
 ```bash
 golangci-lint run --timeout=5m

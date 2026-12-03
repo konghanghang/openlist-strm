@@ -1,3 +1,4 @@
+# 构建上下文为仓库根目录：docker build -f deployments/docker/Dockerfile .
 # Stage 1: Build frontend
 FROM node:20-alpine AS frontend-builder
 
@@ -54,7 +55,7 @@ WORKDIR /app
 COPY --from=backend-builder /app/bin/openlist-strm .
 
 # Copy entrypoint script
-COPY docker-entrypoint.sh /usr/local/bin/
+COPY deployments/docker/docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 # Expose port

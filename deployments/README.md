@@ -1,22 +1,26 @@
 # Docker 部署指南
 
-本目录包含 OpenList-STRM 的 Docker 部署文档。Docker 配置文件位于项目根目录。
+本目录包含 OpenList-STRM 的部署文档。Docker 相关文件位于 `deployments/docker/`：
+
+- `Dockerfile`：镜像构建，构建上下文为仓库根目录
+- `docker-entrypoint.sh`：容器入口脚本
+- `docker-compose.yml`：从源码构建并运行；配置、数据、日志仍挂载仓库根目录下的 `config.yaml`、`data/`、`logs/`
+
+> 从旧版本升级：Docker 文件已从仓库根目录移到 `deployments/docker/`。如果原容器是用根目录的 `docker-compose.yml` 创建的，先执行 `docker rm -f openlist-strm` 删除旧容器再启动（数据在仓库根目录的 `data/` 中，不受影响）。
 
 ## 快速开始
 
 ### 1. 使用 Docker Compose（推荐）
 
 ```bash
-# 返回项目根目录
-cd ..
-
-# 复制配置文件
+# 在项目根目录复制配置文件
 cp configs/config.example.yaml config.yaml
 
 # 编辑配置文件，填入你的 Alist URL 和 Token
 vim config.yaml
 
-# 启动服务（使用根目录的 docker-compose.yml）
+# 进入 Docker 目录启动服务
+cd deployments/docker
 docker-compose up -d
 
 # 查看日志
@@ -62,6 +66,8 @@ docker run -d \
 
 ## 常用命令
 
+以下 `docker-compose` 命令在 `deployments/docker/` 目录下执行；在仓库根目录执行时加 `-f deployments/docker/docker-compose.yml`。
+
 ```bash
 # 启动服务
 docker-compose up -d
@@ -78,8 +84,8 @@ docker-compose restart
 # 重新构建并启动
 docker-compose up -d --build
 
-# 手动构建并写入版本号（未传入时 /health 返回 dev）
-docker build --build-arg VERSION=v1.0.0 -t openlist-strm:latest .
+# 手动构建并写入版本号（未传入时 /health 返回 dev；在仓库根目录执行）
+docker build -f deployments/docker/Dockerfile --build-arg VERSION=v1.0.0 -t openlist-strm:latest .
 
 # 查看服务状态
 docker-compose ps
@@ -102,7 +108,7 @@ alist:
 
 ### 方案 2: Alist 也在 Docker 中运行
 
-在根目录的 `docker-compose.yml` 中添加 Alist 服务，然后使用服务名访问：
+在 `deployments/docker/docker-compose.yml` 中添加 Alist 服务，然后使用服务名访问：
 
 ```yaml
 alist:
@@ -283,6 +289,7 @@ grep "TraceID: abc12345" logs/openlist-strm.log | grep "❌ ERROR"
 git pull
 
 # 重新构建并启动
+cd deployments/docker
 docker-compose up -d --build
 ```
 

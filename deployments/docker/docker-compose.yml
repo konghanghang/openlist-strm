@@ -4,9 +4,10 @@ services:
   openlist-strm:
     image: openlist-strm:latest
     container_name: openlist-strm
+    # 构建上下文与挂载路径均指向仓库根目录，数据与配置位置与旧版一致
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ../..
+      dockerfile: deployments/docker/Dockerfile
     restart: unless-stopped
     # 使用宿主机用户运行容器，避免权限问题
     # 获取当前用户 UID: id -u
@@ -16,13 +17,13 @@ services:
       - "8080:8080"
     volumes:
       # Configuration file
-      - ./config.yaml:/app/configs/config.yaml:ro
+      - ../../config.yaml:/app/configs/config.yaml:ro
 
       # Data persistence
-      - ./data:/app/data
+      - ../../data:/app/data
 
       # Logs
-      - ./logs:/app/logs
+      - ../../logs:/app/logs
 
       # STRM output directory (mount your media library path here)
       - /path/to/your/strm:/mnt/strm
