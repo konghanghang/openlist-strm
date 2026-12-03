@@ -1,130 +1,87 @@
 <template>
   <div class="configs">
-    <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>配置列表</span>
-          <div class="header-actions">
-            <el-button type="success" @click="showAddDialog">
-              <el-icon><Plus /></el-icon>
-              新增配置
-            </el-button>
-            <el-button type="primary" @click="handleGenerateAll" :loading="generating">
-              <el-icon><VideoPlay /></el-icon>
-              全部生成
-            </el-button>
-            <el-button @click="loadConfigs">
-              <el-icon><Refresh /></el-icon>
-              刷新
-            </el-button>
+    <div class="toolbar">
+      <span class="summary">{{ configs.length }} 个映射</span>
+      <div class="toolbar-actions">
+        <el-button @click="loadConfigs">
+          <el-icon><Refresh /></el-icon>刷新
+        </el-button>
+        <el-button @click="showAddDialog">
+          <el-icon><Plus /></el-icon>新增映射
+        </el-button>
+        <el-button type="primary" @click="handleGenerateAll" :loading="generating">
+          <el-icon><VideoPlay /></el-icon>全部生成
+        </el-button>
+      </div>
+    </div>
+
+    <div class="maps" v-loading="loading">
+      <div
+        v-for="m in configs"
+        :key="m.id"
+        class="map"
+        :class="{ off: !m.enabled }"
+        :style="mappingColorVars(m.id)"
+      >
+        <span class="hue-bar" aria-hidden="true"></span>
+
+        <div class="ident">
+          <div class="name" :title="m.name">{{ m.name }}</div>
+          <div class="meta">
+            <span>{{ m.enabled ? modeLabel(m) : '已停用' }}</span>
+            <span v-if="m.enabled" class="schedule" :class="{ unset: !m.cron_expr }" :title="m.cron_expr">{{ describeCron(m.cron_expr) }}</span>
           </div>
         </div>
-      </template>
 
-      <el-table
-        :data="configs"
-        v-loading="loading"
-        style="width: 100%"
-      >
-        <el-table-column prop="name" label="配置名称" min-width="160">
-          <template #default="scope">
-            <div class="name-cell">
-              <span class="name-text" :title="scope.row.name">{{ scope.row.name }}</span>
-              <el-tag :type="scope.row.strm_mode === 'http_url' ? 'danger' : 'primary'" size="small">
-                {{ scope.row.strm_mode === 'http_url' ? '直链' : '路径' }}
-              </el-tag>
-            </div>
-          </template>
-        </el-table-column>
+        <div class="detail">
+          <div class="route">
+            <span class="seg" :title="m.source">{{ m.source }}</span>
+            <span class="ray" aria-hidden="true"></span>
+            <span class="seg dst" :title="m.target">{{ m.target }}</span>
+          </div>
+          <div class="exts">
+            <span>{{ m.extensions?.join(', ') }}</span>
+            <span v-if="m.download_extensions?.length" class="dl">下载 {{ m.download_extensions.join(', ') }}</span>
+            <span class="strm-mode">{{ m.strm_mode === 'http_url' ? '直链' : '路径' }}</span>
+          </div>
+        </div>
 
-        <el-table-column prop="source" label="源路径（Alist）" min-width="200" show-overflow-tooltip>
-          <template #default="scope">
-            <el-text type="primary">{{ scope.row.source }}</el-text>
-          </template>
-        </el-table-column>
+        <RunBars class="runs" :runs="m.recent_runs || []" />
 
-        <el-table-column prop="target" label="目标路径（STRM）" min-width="200" show-overflow-tooltip>
-          <template #default="scope">
-            <el-text type="success">{{ scope.row.target }}</el-text>
-          </template>
-        </el-table-column>
+        <div class="actions">
+          <el-button
+            size="small"
+            :disabled="!m.enabled"
+            :loading="generatingMap[m.name]"
+            @click="handleGenerate(m)"
+          >
+            生成
+          </el-button>
+          <el-dropdown trigger="click" @command="(cmd) => handleAction(cmd, m)">
+            <el-button size="small" aria-label="更多操作">
+              <el-icon><MoreFilled /></el-icon>
+            </el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="notify" :disabled="!m.enabled">
+                  <el-icon><Bell /></el-icon>通知媒体服务器
+                </el-dropdown-item>
+                <el-dropdown-item command="edit">
+                  <el-icon><Edit /></el-icon>编辑
+                </el-dropdown-item>
+                <el-dropdown-item command="delete" divided class="action-delete">
+                  <el-icon><Delete /></el-icon>删除
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+      </div>
 
-        <el-table-column prop="extensions" label="扩展名" min-width="150">
-          <template #default="scope">
-            <div class="ext-cell">
-              <el-text size="small" truncated>{{ scope.row.extensions?.join(', ') }}</el-text>
-              <div v-if="scope.row.download_extensions?.length" class="ext-download">
-                <el-icon><Download /></el-icon>
-                <el-text size="small" truncated>{{ scope.row.download_extensions.join(', ') }}</el-text>
-              </div>
-            </div>
-          </template>
-        </el-table-column>
-
-        <el-table-column prop="mode" label="更新模式" width="100">
-          <template #default="scope">
-            <el-tag :type="scope.row.mode === 'full' ? 'warning' : ''" size="small">
-              {{ scope.row.mode === 'incremental' ? '增量' : '全量' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-
-        <el-table-column prop="cron_expr" label="定时任务" min-width="140" show-overflow-tooltip>
-          <template #default="scope">
-            <el-text v-if="scope.row.cron_expr" type="success" size="small">
-              {{ scope.row.cron_expr }}
-            </el-text>
-            <el-text v-else type="info" size="small">未设置</el-text>
-          </template>
-        </el-table-column>
-
-        <el-table-column prop="enabled" label="状态" width="80">
-          <template #default="scope">
-            <el-tag :type="scope.row.enabled ? 'success' : 'info'" size="small">
-              {{ scope.row.enabled ? '启用' : '禁用' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="操作" width="180" fixed="right">
-          <template #default="scope">
-            <div class="action-cell">
-              <el-button
-                type="primary"
-                size="small"
-                :disabled="!scope.row.enabled"
-                @click="handleGenerate(scope.row)"
-                :loading="generatingMap[scope.row.name]"
-              >
-                生成
-              </el-button>
-              <el-dropdown trigger="click" @command="(cmd) => handleAction(cmd, scope.row)">
-                <el-button size="small" class="action-more">
-                  更多<el-icon class="el-icon--right"><ArrowDown /></el-icon>
-                </el-button>
-                <template #dropdown>
-                  <el-dropdown-menu>
-                    <el-dropdown-item command="notify" :disabled="!scope.row.enabled">
-                      <el-icon><Bell /></el-icon>通知媒体服务器
-                    </el-dropdown-item>
-                    <el-dropdown-item command="edit">
-                      <el-icon><Edit /></el-icon>编辑
-                    </el-dropdown-item>
-                    <el-dropdown-item command="delete" divided class="action-delete">
-                      <el-icon><Delete /></el-icon>删除
-                    </el-dropdown-item>
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
-            </div>
-          </template>
-        </el-table-column>
-
-        <template #empty>
-          <el-empty description="暂无配置" />
-        </template>
-      </el-table>
-    </el-card>
+      <el-empty v-if="!loading && !configs.length" description="暂无配置">
+        <el-button type="primary" @click="showAddDialog">新增映射</el-button>
+      </el-empty>
+    </div>
 
     <!-- 新增/编辑对话框 -->
     <el-dialog
@@ -379,15 +336,20 @@
 </template>
 
 <script setup>
-import { ref, reactive, watch, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, VideoPlay, Refresh, ArrowDown, Bell, Edit, Delete, Download } from '@element-plus/icons-vue'
+import { Plus, VideoPlay, Refresh, Bell, Edit, Delete, MoreFilled } from '@element-plus/icons-vue'
 import api from '../api'
+import RunBars from '../components/RunBars.vue'
 import { useNarrow } from '../composables/useBreakpoint'
+import { useAutoRefresh } from '../composables/useAutoRefresh'
+import { mappingStore, refreshMappings } from '../stores/mappings'
+import { mappingColorVars } from '../utils/mappingColor'
+import { describeCron } from '../utils/cron'
 
 const isNarrow = useNarrow()
 
-const configs = ref([])
+const configs = computed(() => mappingStore.list)
 const loading = ref(false)
 const generating = ref(false)
 const generatingMap = reactive({})
@@ -460,17 +422,26 @@ const formRules = {
   ]
 }
 
-const loadConfigs = async () => {
-  loading.value = true
+// silent 用于自动刷新：不显示遮罩，失败也不弹提示
+const loadConfigs = async ({ silent = false } = {}) => {
+  if (!silent) loading.value = true
   try {
-    const data = await api.getConfigs()
-    configs.value = data.configs || []
+    await refreshMappings()
   } catch (error) {
     console.error('Failed to load configs:', error)
-    ElMessage.error(`加载配置失败：${error.message}`)
+    if (!silent) ElMessage.error(`加载配置失败：${error.message}`)
   } finally {
     loading.value = false
+    scheduleIf(configs.value.some(m => m.recent_runs?.at(-1)?.status === 'running'))
   }
+}
+
+// 有映射正在运行时自动刷新，运行柱随之更新
+const { scheduleIf } = useAutoRefresh(() => loadConfigs({ silent: true }))
+
+const modeLabel = (m) => {
+  const mode = m.mode === 'full' ? '全量' : '增量'
+  return m.mode === 'incremental' && m.clean_stale ? `${mode}，清理失效` : mode
 }
 
 const showAddDialog = () => {
@@ -758,6 +729,7 @@ const handleGenerate = async (config) => {
       mode: config.mode
     })
     ElMessage.success(`任务已启动：${result.task_id}`)
+    setTimeout(() => loadConfigs({ silent: true }), 800)
   } catch (error) {
     console.error('Failed to start task:', error)
     ElMessage.error(`启动任务失败：${error.message}`)
@@ -772,6 +744,7 @@ const handleGenerateAll = async () => {
   try {
     const result = await api.generate({})
     ElMessage.success(`任务已启动：${result.task_id}`)
+    setTimeout(() => loadConfigs({ silent: true }), 800)
   } catch (error) {
     console.error('Failed to start tasks:', error)
     ElMessage.error(`启动任务失败：${error.message}`)
@@ -814,25 +787,221 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.card-header {
+/* ---------- 工具栏 ---------- */
+.toolbar {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  font-weight: 400;
-  color: var(--color-text);
-  font-family: 'Varela Round', sans-serif;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
 }
 
+.summary {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.toolbar-actions .el-button + .el-button {
+  margin-left: 0;
+}
+
+.toolbar-actions .el-icon {
+  margin-right: 4px;
+}
+
+/* ---------- 映射行：颜色身份 + 投射线 + 最近运行 ---------- */
+.maps {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  min-height: 80px;
+}
+
+.map {
+  display: grid;
+  grid-template-columns: 4px 132px minmax(0, 1fr) 84px auto;
+  grid-template-areas: "bar ident detail runs actions";
+  gap: 16px;
+  align-items: center;
+  padding: 14px 16px 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.map:last-child {
+  border-bottom: none;
+}
+
+.hue-bar {
+  grid-area: bar;
+  align-self: stretch;
+  background: var(--hue);
+}
+
+.ident {
+  grid-area: ident;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--hue-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.schedule {
+  white-space: nowrap;
+}
+
+.schedule.unset {
+  opacity: 0.7;
+}
+
+.detail {
+  grid-area: detail;
+  min-width: 0;
+}
+
+/* 源路径 → 目标路径；目标路径用映射颜色着底 */
+.route {
+  display: grid;
+  grid-template-columns: minmax(0, auto) 32px minmax(0, auto);
+  justify-content: start;
+  align-items: center;
+  gap: 8px;
+}
+
+.seg {
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seg.dst {
+  color: var(--hue-text);
+  background: var(--hue-soft);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.ray {
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--hue));
+  position: relative;
+}
+
+.ray::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  top: -3px;
+  border-left: 7px solid var(--hue);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+}
+
+.exts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.exts .dl {
+  color: var(--hue-text);
+}
+
+.exts .strm-mode {
+  font-family: var(--font);
+}
+
+.runs {
+  grid-area: runs;
+}
+
+.actions {
+  grid-area: actions;
+  display: flex;
+  gap: 6px;
+}
+
+.actions .el-button + .el-button {
+  margin-left: 0;
+}
+
+/* 停用的映射整体降为中性色 */
+.map.off .name,
+.map.off .seg.dst,
+.map.off .exts .dl {
+  color: var(--muted);
+}
+
+.map.off .hue-bar,
+.map.off .ray {
+  background: var(--line);
+}
+
+.map.off .ray::after {
+  border-left-color: var(--line);
+}
+
+.map.off .seg.dst {
+  background: var(--panel-subtle);
+}
+
+.map.off .runs {
+  opacity: 0.4;
+}
+
+/* 窄屏：名称与操作一行，路径占满第二行，隐藏运行柱 */
+@media (max-width: 768px) {
+  .map {
+    grid-template-columns: 4px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "bar ident actions"
+      "bar detail detail";
+    gap: 10px 12px;
+  }
+
+  .runs {
+    display: none;
+  }
+}
+
+/* ---------- 表单 ---------- */
 .cron-hint {
-  color: var(--color-text-muted);
+  color: var(--muted);
   font-size: 12px;
   margin-top: 5px;
 }
 
 .cron-preview {
   margin-top: 10px;
-  color: var(--color-text-muted);
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -849,85 +1018,21 @@ onMounted(() => {
   margin-top: 4px;
 }
 
-/* 头部按钮窄屏换行 */
-.header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.header-actions .el-button + .el-button {
-  margin-left: 0;
-}
-
-/* 名称列：名称 + STRM 模式标签 */
-.name-cell {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.name-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 扩展名列：媒体扩展名 + 直接下载扩展名 */
-.ext-cell {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.ext-download {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  color: var(--color-primary);
-}
-
-/* 操作列布局 */
-.action-cell {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* 「更多」按钮——降级为线框，避免和主操作抢视觉权重 */
-:deep(.action-more) {
-  background: rgba(var(--color-primary-rgb), 0.06);
-  color: var(--color-primary);
-  box-shadow: none;
-}
-
-:deep(.action-more:hover) {
-  background: rgba(var(--color-primary-rgb), 0.12);
-  color: var(--color-primary);
-}
-
-/* 删除项独立配色，强化危险操作识别 */
-:deep(.action-delete) {
-  color: #DC2626;
-}
-
-:deep(.action-delete:hover) {
-  background: rgba(220, 38, 38, 0.08);
-  color: #B91C1C;
-}
-
-/* Configs 特有：路径文本等宽显示 */
-:deep(.el-text) {
-  font-family: 'SF Mono', 'Monaco', 'Cascadia Code', monospace;
-  font-size: 12px;
-}
-
-/* Configs 特有：表单输入用等宽字体（路径录入） */
+/* 路径录入用等宽字体 */
 :deep(.el-input__inner) {
-  font-family: 'SF Mono', 'Monaco', 'Cascadia Code', monospace;
+  font-family: var(--mono);
   font-size: 13px;
+}
+</style>
+
+<!-- 下拉菜单 teleport 到 body，删除项样式需全局 -->
+<style>
+.el-dropdown-menu__item.action-delete {
+  color: var(--bad);
+}
+
+.el-dropdown-menu__item.action-delete:hover {
+  background: var(--bad-soft);
+  color: var(--bad);
 }
 </style>

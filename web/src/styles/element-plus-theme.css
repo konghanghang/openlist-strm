@@ -1,287 +1,150 @@
 /*
- * Element Plus 主题覆盖：Glassmorphism + 多主题
+ * 全局设计变量与 Element Plus 主题覆盖（「片库」浅色方案）
  *
- * 这里只放跨页面共用的 element-plus 样式覆盖。页面独有的样式（如 stat-card、
- * card-header、按钮颜色变体）仍写在各自的 scoped 块里。
- *
- * 命名约束：
- *   - 颜色一律走 var(--color-*)，不要写死
- *   - 圆角统一：卡片/对话框 24px，按钮/输入 12px，标签 8px
+ * - 颜色一律走变量，组件里不写死十六进制
+ * - Element Plus 组件优先通过 --el-* 变量对齐主题，只有变量覆盖不到的结构才写选择器
+ * - 映射颜色由 utils/mappingColor.js 分配，通过 --hue / --hue-soft / --hue-text 注入到具体元素
+ * - 文字色（--text、--muted、语义色）在 --panel 与 --bg 上对比度均 ≥ 4.5
  */
 
-/* ---------- 卡片：Glassmorphism ---------- */
-.el-card {
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 0 8px 32px rgba(var(--color-primary-rgb), 0.12);
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border-radius: 24px;
-  overflow: hidden;
-  transition: all 0.25s ease;
+:root {
+  /* 表面与文字 */
+  --bg: #F5F6FA;
+  --panel: #FFFFFF;
+  --panel-subtle: #FAFBFC;
+  --line: #E4E7EE;
+  --text: #1C2430;
+  --muted: #676F7E;
+
+  /* 品牌色：只用于导航选中与主操作 */
+  --brand: #3E54D3;
+  --brand-rgb: 62, 84, 211;
+  --brand-soft: #ECEFFC;
+
+  /* 语义色 */
+  --ok: #177A52;
+  --ok-soft: #E4F5EC;
+  --warn: #975F0B;
+  --warn-soft: #FCF1DE;
+  --bad: #C0372D;
+  --bad-soft: #FBE9E7;
+
+  /* 字体 */
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --mono: "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+
+  /* 尺寸 */
+  --radius: 6px;
+  --radius-lg: 10px;
+
+  /* Element Plus 变量对齐 */
+  --el-color-primary: var(--brand);
+  --el-color-primary-light-3: #7887E0;
+  --el-color-primary-light-5: #9EA9E9;
+  --el-color-primary-light-7: #C5CCF2;
+  --el-color-primary-light-8: #D8DDF6;
+  --el-color-primary-light-9: var(--brand-soft);
+  --el-color-primary-dark-2: #3243A9;
+  --el-color-success: var(--ok);
+  --el-color-success-light-9: var(--ok-soft);
+  --el-color-warning: var(--warn);
+  --el-color-warning-light-9: var(--warn-soft);
+  --el-color-danger: var(--bad);
+  --el-color-danger-light-9: var(--bad-soft);
+  --el-text-color-primary: var(--text);
+  --el-text-color-regular: var(--text);
+  --el-text-color-secondary: var(--muted);
+  --el-border-color: var(--line);
+  --el-border-color-light: var(--line);
+  --el-border-color-lighter: var(--line);
+  --el-bg-color: var(--panel);
+  --el-fill-color-light: var(--panel-subtle);
+  --el-border-radius-base: var(--radius);
+  --el-border-radius-small: 4px;
+  --el-font-family: var(--font);
 }
 
-.el-card:hover {
-  box-shadow: 0 12px 48px rgba(var(--color-primary-rgb), 0.18);
-  border-color: rgba(var(--color-primary-rgb), 0.3);
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+code, pre, .mono {
+  font-family: var(--mono);
+}
+
+/* ---------- 面板（卡片） ---------- */
+.el-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: none;
 }
 
 .el-card__header {
-  border-bottom: 1px solid rgba(var(--color-primary-rgb), 0.1);
-  padding: 20px 24px;
-  background: rgba(255, 255, 255, 0.5);
-  backdrop-filter: blur(10px);
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
 }
 
 .el-card__body {
-  padding: 24px;
+  padding: 18px;
 }
 
 /* ---------- 表格 ---------- */
 .el-table {
-  background: transparent;
-  font-size: 14px;
-}
-
-.el-table__row {
-  transition: all 0.2s ease;
-}
-
-.el-table__row:hover {
-  background-color: rgba(var(--color-primary-rgb), 0.05) !important;
+  --el-table-header-bg-color: var(--panel);
+  --el-table-row-hover-bg-color: var(--panel-subtle);
+  --el-table-border-color: var(--line);
+  font-size: 13px;
 }
 
 .el-table th.el-table__cell {
-  background: rgba(var(--color-primary-rgb), 0.08);
-  color: var(--color-text);
-  font-weight: 700;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  border: none;
-  padding: 14px 0;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 12px;
 }
 
-.el-table td.el-table__cell {
-  border-bottom: 1px solid rgba(var(--color-primary-rgb), 0.08);
-  padding: 16px 0;
-}
-
-/* 单元格内容行高，配合 td padding 放大整体呼吸感 */
 .el-table .cell {
-  line-height: 26px;
+  line-height: 22px;
 }
 
-.el-table::before {
-  display: none;
+.el-table__row:hover > td.el-table__cell:first-child {
+  box-shadow: inset 3px 0 0 var(--brand);
 }
 
-/* ---------- 按钮 ---------- */
-.el-button {
-  border-radius: 12px;
-  font-weight: 600;
-  transition: all 0.2s ease;
-  border: none;
-}
-
-.el-button:hover:not(.is-disabled) {
-  transform: translateY(-2px);
-}
-
-.el-button:active:not(.is-disabled) {
-  transform: translateY(0);
-}
-
-/* 表格 cell 默认 overflow: hidden 用于 show-overflow-tooltip 截断；
- * 表格内按钮 hover 改用 scale 替代 translateY——位移会被 cell 切掉，
- * 而中心放大不会超出 cell 上下 padding。 */
-.el-table .el-button:hover:not(.is-disabled) {
-  transform: scale(1.04);
-  filter: brightness(1.08);
-}
-
-.el-table .el-button:active:not(.is-disabled) {
-  transform: scale(1);
-}
-
-.el-button--primary {
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-secondary) 100%);
-  box-shadow: 0 4px 12px rgba(var(--color-primary-rgb), 0.3);
-}
-
-.el-button--primary:hover {
-  box-shadow: 0 8px 20px rgba(var(--color-primary-rgb), 0.4);
-}
-
-.el-button--success {
-  background: linear-gradient(135deg, #10B981 0%, #34D399 100%);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
-}
-
-.el-button--success:hover {
-  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.4);
-}
-
-.el-button--warning {
-  background: linear-gradient(135deg, #F59E0B 0%, #FBBF24 100%);
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
-}
-
-.el-button--danger {
-  background: linear-gradient(135deg, #EF4444 0%, #F87171 100%);
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
-}
-
-.el-button--text {
-  color: var(--color-primary);
-}
-
-.el-button--text:hover {
-  background: rgba(var(--color-primary-rgb), 0.1);
-  color: var(--color-primary);
-}
-
-/* ---------- 标签 ---------- */
+/* ---------- 标签：胶囊形，与按钮的方角区分 ---------- */
 .el-tag {
-  border-radius: 8px;
-  font-weight: 600;
   border: none;
-  padding: 4px 12px;
+  border-radius: 999px;
+  font-weight: 600;
 }
 
-/* ---------- 对话框：Glassmorphism ---------- */
+/* ---------- 对话框 ---------- */
 .el-dialog {
-  border-radius: 24px;
-  overflow: hidden;
-  box-shadow: 0 24px 64px rgba(var(--color-primary-rgb), 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-}
-
-.el-dialog__header {
-  background: rgba(var(--color-primary-rgb), 0.06);
-  border-bottom: 1px solid rgba(var(--color-primary-rgb), 0.1);
-  padding: 24px;
+  border-radius: var(--radius-lg);
 }
 
 .el-dialog__title {
-  color: var(--color-text);
-  font-weight: 400;
-  font-family: 'Varela Round', sans-serif;
-  font-size: 18px;
-}
-
-.el-dialog__body {
-  padding: 24px;
-}
-
-.el-dialog__footer {
-  padding: 16px 24px;
-  border-top: 1px solid rgba(var(--color-primary-rgb), 0.1);
-  background: rgba(var(--color-primary-rgb), 0.03);
+  font-weight: 600;
+  font-size: 16px;
 }
 
 /* ---------- 表单 ---------- */
 .el-form-item__label {
-  color: var(--color-text);
   font-weight: 600;
-  font-size: 14px;
-}
-
-.el-input__wrapper {
-  border-radius: 12px;
-  box-shadow: 0 0 0 1px rgba(var(--color-primary-rgb), 0.15) inset;
-  transition: all 0.2s ease;
-}
-
-.el-input__wrapper:hover {
-  box-shadow: 0 0 0 1px rgba(var(--color-primary-rgb), 0.3) inset;
-}
-
-.el-input__wrapper.is-focus {
-  box-shadow: 0 0 0 2px rgba(var(--color-primary-rgb), 0.4) inset;
-}
-
-.el-select .el-input__wrapper {
-  border-radius: 12px;
-}
-
-.el-input-number {
-  border-radius: 12px;
-}
-
-.el-radio__label {
-  font-weight: 400;
-  color: var(--color-text-secondary);
-}
-
-.el-radio__input.is-checked + .el-radio__label {
-  color: var(--color-primary);
-}
-
-.el-radio__input.is-checked .el-radio__inner {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-}
-
-.el-switch.is-checked .el-switch__core {
-  background-color: var(--color-primary);
-}
-
-/* ---------- 描述列表 ---------- */
-.el-descriptions__label {
-  color: var(--color-text-muted);
-  font-weight: 600;
-}
-
-.el-descriptions__content {
-  color: var(--color-text);
-}
-
-/* ---------- 空状态 / Alert ---------- */
-.el-alert {
-  border: 1px solid rgba(var(--color-primary-rgb), 0.15);
-  background: rgba(var(--color-primary-rgb), 0.05);
-  border-radius: 16px;
-}
-
-.el-alert__title {
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.el-alert__description {
-  color: var(--color-text-muted);
-}
-
-/* ---------- 分页 ---------- */
-.el-pagination {
-  font-weight: 600;
-}
-
-.el-pagination .el-pager li.is-active {
-  background: var(--color-primary);
-  border-radius: 10px;
-}
-
-/* ---------- 表格行 hover 指示条 ---------- */
-.el-table__row:hover > td.el-table__cell:first-child {
-  box-shadow: inset 3px 0 0 var(--color-primary);
 }
 
 /* ---------- 键盘焦点可见 ---------- */
-.el-button:focus-visible {
-  outline: 2px solid var(--color-primary);
+.el-button:focus-visible,
+.el-menu-item:focus-visible,
+.nav-link:focus-visible {
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 
-.el-menu-item:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-}
-
 /* ---------- 系统减少动效偏好 ----------
- * 不能全局清除 transform：Element Plus 弹出层用 transform 定位，清掉会导致下拉、提示错位。
- * 这里只关动画/过渡，并取消各处 hover 位移与缩放。 */
+ * 不能全局清除 transform：Element Plus 弹出层用 transform 定位，清掉会导致下拉、提示错位。 */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -289,13 +152,5 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-
-  .el-button:hover,
-  .el-button:active,
-  .stat-card:hover,
-  .theme-button:hover,
-  .token-button:hover {
-    transform: none !important;
   }
 }

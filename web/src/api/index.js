@@ -55,11 +55,11 @@ api.interceptors.response.use(
     }
     if (error.response?.status === 401) {
       // 已启用登录时会话失效，回到登录页；否则提示填写 API Token
-      if (authState.enabled) {
+      if (authState.enabled && window.location.pathname !== '/login') {
         authState.authenticated = false
         const redirect = encodeURIComponent(window.location.pathname + window.location.search)
         window.location.assign(`/login?redirect=${redirect}`)
-      } else {
+      } else if (!authState.enabled) {
         error.message = 'API Token 无效或未设置，请点击右上角钥匙图标填写'
       }
     }

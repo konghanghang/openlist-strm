@@ -1,5 +1,5 @@
 <template>
-  <el-button circle class="token-button" title="API Token" @click="openDialog">
+  <el-button circle title="API Token" @click="openDialog">
     <el-icon><Key /></el-icon>
   </el-button>
 
@@ -41,19 +41,3 @@ const save = () => {
   window.location.reload()
 }
 </script>
-
-<style scoped>
-.token-button {
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  transition: all 0.2s ease;
-}
-
-.token-button:hover {
-  transform: scale(1.05);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
-}
-</style>

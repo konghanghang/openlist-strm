@@ -1,8 +1,9 @@
 <template>
   <div class="login-page">
-    <el-card class="login-card" shadow="never">
+    <div class="login-card">
+      <div class="ribbon" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="login-brand">
-        <el-icon class="login-logo"><VideoCameraFilled /></el-icon>
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
         <h1>OpenList-STRM</h1>
       </div>
 
@@ -40,14 +41,14 @@
           登录
         </el-button>
       </el-form>
-    </el-card>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { User, Lock, VideoCameraFilled } from '@element-plus/icons-vue'
+import { User, Lock } from '@element-plus/icons-vue'
 import { login, safeRedirect } from '../auth'
 
 const route = useRoute()
@@ -94,36 +95,61 @@ const handleSubmit = async () => {
   align-items: center;
   justify-content: center;
   padding: 24px 16px;
-  background: linear-gradient(135deg, var(--color-bg-start) 0%, var(--color-bg-end) 100%);
+  background: var(--bg);
 }
 
 .login-card {
-  width: min(400px, 100%);
+  position: relative;
+  width: min(380px, 100%);
+  padding: 36px 28px 28px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
 }
 
-.login-card :deep(.el-card__body) {
-  padding: 40px 32px 32px;
+/* 顶部三色条：映射颜色色板的前三色 */
+.ribbon {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
 }
+
+.ribbon i:nth-child(1) { background: #0F9D8A; }
+.ribbon i:nth-child(2) { background: #7A5AF8; }
+.ribbon i:nth-child(3) { background: #D9850F; }
 
 .login-brand {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 28px;
-}
-
-.login-logo {
-  font-size: 44px;
-  color: var(--color-primary);
+  gap: 10px;
+  margin-bottom: 24px;
 }
 
 .login-brand h1 {
-  font-size: 22px;
-  font-weight: 400;
-  color: var(--color-text);
+  font-size: 18px;
+  font-weight: 600;
   margin: 0;
 }
+
+.mark {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 18px;
+}
+
+.mark i {
+  display: block;
+  width: 5px;
+  border-radius: 2px;
+}
+
+.mark i:nth-child(1) { height: 10px; background: #0F9D8A; }
+.mark i:nth-child(2) { height: 18px; background: #7A5AF8; }
+.mark i:nth-child(3) { height: 13px; background: #D9850F; }
 
 .login-error {
   margin-bottom: 18px;

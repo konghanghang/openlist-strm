@@ -1,7 +1,6 @@
 # 前端设计规范
 
-OpenList-STRM 前端的视觉与工程基线，覆盖色彩、字体、间距、组件、微交互、可访问性、反模式。
-本文件是当前代码的事实快照——出现冲突时以 `web/src/` 实际实现为准，并同步回这里。
+OpenList-STRM 前端的视觉与工程基线。本文件是当前代码的事实快照——出现冲突时以 `web/src/` 实际实现为准，并同步回这里。
 
 适用范围：
 
@@ -9,389 +8,212 @@ OpenList-STRM 前端的视觉与工程基线，覆盖色彩、字体、间距、
 - 范围：`web/` 目录下所有页面、组件、样式
 - 不在本规范覆盖：后端接口形态、CI/CD、部署
 
-## 1. 设计语言
+## 1. 设计语言：「片库」
 
 ### 1.1 风格基调
 
-**Bento Grid + Glassmorphism** 混合。Apple 风格大圆角卡片 + 半透明毛玻璃 + 模块化网格 + 明亮渐变背景。
+浅色、克制、颜色带含义。界面是部署在 NAS 上的运维工具，核心数据是「源路径 → 目标路径」的映射和任务计数，视觉服务于读路径、看状态。
 
 关键特征：
 
-- 卡片圆角 24px，半透明白底叠 `backdrop-filter: blur(10px)`
-- 主背景使用主题色渐变（`bg-start` → `bg-end`）
-- 4 套色彩主题 CSS 变量驱动，运行时切换
-- 整体「轻、亮、有呼吸感」，避免厚重边框和粗实线
+- 浅灰底 `--bg` + 白色面板 `--panel`，细边框分隔，不用阴影、毛玻璃和渐变铺底
+- **映射颜色**是唯一的「多彩」来源：每个映射有固定颜色，在侧边栏媒体库、映射行、投射线、运行柱、任务记录里保持一致
+- 品牌色靛蓝 `--brand` 只用于导航选中和主操作，不与映射颜色抢视线
+- 标志元素：三根高低不同的色条（映射色板前三色），用于侧边栏品牌与登录页
 
 ### 1.2 设计原则
 
-1. **数据结构优先**：能用语义结构（标题、表格、标签）表达层级的，不靠装饰。
-2. **少即是多**：面向用户的页面默认禁止堆解释性文案。能用标题、标签、按钮文案讲清楚的，不额外补一句"设计者视角说明"。
-3. **一致性 > 局部巧思**：同一组件在不同页面应表现一致，特例必须有清楚的理由。
-4. **CSS 变量唯一来源**：所有颜色经 `--color-*` 变量。任何写死的色值都视为缺陷。
-5. **改一处全局生效**：跨页面的 element-plus 覆盖样式只能写在 `web/src/styles/element-plus-theme.css`，不在 scoped 块里重复。
+1. **颜色即信息**：颜色要么表示「属于哪个映射」，要么表示状态（成功 / 警告 / 失败），不做装饰。
+2. **少即是多**：面向用户的页面默认禁止堆解释性文案。能用标题、标签、按钮文案讲清楚的，不额外补设计者视角说明。
+3. **一致性 > 局部巧思**：同一组件在不同页面表现一致，特例必须有清楚的理由。
+4. **变量唯一来源**：所有颜色经 CSS 变量；写死色值视为缺陷（映射色板与标志色条除外，它们集中定义）。
+5. **改一处全局生效**：跨页面的 Element Plus 覆盖只写在 `web/src/styles/element-plus-theme.css`。
 
 ## 2. 色彩系统
 
-### 2.1 主题清单
+### 2.1 基础变量
 
-4 套主题在 `web/src/theme.js` 定义，默认 `skyBlue`，用户切换后存 `localStorage`。
+定义在 `element-plus-theme.css` 的 `:root`：
 
-| 主题 ID | 名称 | Primary | Secondary | CTA | 背景渐变 | 主文本 |
-|---------|------|---------|-----------|-----|----------|--------|
-| `skyBlue` | 天空蓝 | `#0EA5E9` | `#38BDF8` | `#F97316` | `#F0F9FF` → `#E0F2FE` | `#0C4A6E` |
-| `teal` | 青绿 | `#0D9488` | `#14B8A6` | `#F97316` | `#F0FDFA` → `#CCFBF1` | `#134E4A` |
-| `purple` | 紫罗兰 | `#7C3AED` | `#A78BFA` | `#CA8A04` | `#FAF5FF` → `#F3E8FF` | `#4C1D95` |
-| `rose` | 玫瑰红 | `#E11D48` | `#FB7185` | `#2563EB` | `#FFF1F2` → `#FFE4E6` | `#881337` |
+| 变量 | 值 | 用途 |
+|------|----|------|
+| `--bg` | `#F5F6FA` | 页面底色 |
+| `--panel` | `#FFFFFF` | 面板、表格、侧边栏 |
+| `--panel-subtle` | `#FAFBFC` | 悬停底色 |
+| `--line` | `#E4E7EE` | 边框、分隔线 |
+| `--text` | `#1C2430` | 主文本 |
+| `--muted` | `#676F7E` | 次要文本、标签、提示 |
+| `--brand` / `--brand-soft` | `#3E54D3` / `#ECEFFC` | 导航选中、主按钮、运行中 |
+| `--ok` / `--ok-soft` | `#177A52` / `#E4F5EC` | 成功、生成数 |
+| `--warn` / `--warn-soft` | `#975F0B` / `#FCF1DE` | 部分失败、警告 |
+| `--bad` / `--bad-soft` | `#C0372D` / `#FBE9E7` | 失败、清理数、删除 |
 
-### 2.2 CSS 变量
+Element Plus 通过 `--el-color-*`、`--el-text-color-*`、`--el-border-color*` 等变量对齐上述颜色，组件不再逐个写覆盖。
 
-样式里只允许使用变量，不写死十六进制：
+### 2.2 映射颜色
 
-```css
---color-primary           /* 主色，用于按钮主操作、链接、强调文本 */
---color-primary-rgb       /* 主色 RGB 三元组，用于 rgba() 透明叠加 */
---color-secondary         /* 辅助色，渐变第二色 */
---color-cta               /* 行动色（与 primary 形成对比，用于"全部生成"等强动作）*/
---color-cta-rgb
---color-bg-start          /* 主背景渐变起点 */
---color-bg-end            /* 主背景渐变终点 */
---color-text              /* 主文本 */
---color-text-secondary    /* 次文本（标签、辅助说明）*/
---color-text-muted        /* 弱文本（提示、占位）*/
---color-sidebar-rgb       /* 侧边栏底色 RGB 三元组 */
-```
+定义在 `web/src/utils/mappingColor.js`，8 色色板按映射 ID 顺序分配（前 8 个映射颜色互不相同）：
+
+| 序号 | 颜色 | hue（色条、色块、运行柱） | soft（底色） | text（文字） |
+|------|------|-----|------|------|
+| 1 | 青绿 | `#0F9D8A` | `#E3F5F2` | `#0C7A6B` |
+| 2 | 紫 | `#7A5AF8` | `#EFEBFE` | `#6A46F7` |
+| 3 | 琥珀 | `#D9850F` | `#FCF2E2` | `#9D600B` |
+| 4 | 玫红 | `#D9467A` | `#FBE8EF` | `#C62960` |
+| 5 | 天蓝 | `#2F8FE0` | `#E6F1FC` | `#1B6EB4` |
+| 6 | 草绿 | `#4E9A2F` | `#EAF4E4` | `#3D7925` |
+| 7 | 赭红 | `#C2551F` | `#FBEDE5` | `#B04D1C` |
+| 8 | 湖蓝 | `#1A9BB0` | `#E2F4F7` | `#147686` |
+
+使用方式：`mappingColorVars(id)` 返回 `{ '--hue', '--hue-soft', '--hue-text' }`，绑定到元素 `:style`。色条、色块、运行柱用 `var(--hue)`，**文字一律用 `var(--hue-text)`**。任务记录只有映射名，用 `stores/mappings.js` 的 `colorByName(name)`；映射已删除时返回中性灰。停用的映射整体降为 `--muted` / `--line`。
 
 ### 2.3 使用约束
 
-- 文本色用 `var(--color-text*)`，不用 `#909399`、`#475569` 这类硬编码值。历史代码里如还存在请就地清理。
-- 透明叠加用 `rgba(var(--color-primary-rgb), 0.08)` 形式，不预先在变量里指定透明度。
-- 状态色（success / warning / danger）element-plus 内置的 `#10B981` / `#F59E0B` / `#EF4444` 渐变保留，不主题化（否则破坏语义）。
-- 状态色仅用于 tag、message、按钮的 success/warning/danger 变体，不泛化到主结构。
+- 状态色只用于标签、计数、运行柱失败态，不泛化到结构。
+- 映射颜色只用于标识映射本身（名称、色条、目标路径、投射线、运行柱），不用于按钮。
+- 透明叠加用 `rgba(var(--brand-rgb), x)`，不预先在变量里指定透明度。
 
-## 3. 字体系统
+## 3. 字体
 
-### 3.1 字族
+使用系统字体栈，不引入网络或打包字体：
 
-通过 `@fontsource` 自托管，不依赖外部 CDN。`font-display: swap` 已在包内默认启用。
-
-```js
-// main.js
-import '@fontsource/nunito-sans/400.css'
-import '@fontsource/nunito-sans/600.css'
-import '@fontsource/nunito-sans/700.css'
-import '@fontsource/varela-round/400.css'
-```
-
-| 用途 | 字族 | Fallback |
-|------|------|----------|
-| 标题、按钮、对话框标题 | `Varela Round` | 系统圆体 / PingFang SC / Microsoft YaHei |
-| 正文、表格 | `Nunito Sans` (400/600/700) | 系统字体栈 |
-| 代码、路径、Cron 表达式、UUID | `SF Mono` / `Monaco` / `Cascadia Code` | `Consolas`、`Courier New` |
-
-### 3.2 字号尺度
-
-| 用途 | 尺寸 | 字重 | 字族 |
-|------|------|------|------|
-| 大数字（stat-value） | 36px | 400 | Varela Round |
-| 卡片标题 / 对话框标题 | 18-22px | 400 | Varela Round |
-| 正文、按钮 | 14px | 600 | Nunito Sans |
-| 表头 | 13px | 700 | Nunito Sans，UPPERCASE，letter-spacing 0.5px |
-| 标签、辅助说明 | 12-13px | 600 | Nunito Sans |
-| 时间 / 路径等代码型文本 | 12-13px | 400 | SF Mono |
-
-### 3.3 行高
-
-- 正文：1.5
-- 列表项 / 时间预览：1.8
-- 大数字 / 标题：1.1
-
-## 4. 间距、圆角、阴影
-
-### 4.1 间距尺度
-
-只用 4 / 8 / 12 / 16 / 20 / 24 / 32 七个值。其他数字视为缺陷。
-
-| 场景 | 值 |
-|------|----|
-| 表格行垂直 padding | 16px |
-| 表头垂直 padding | 14px |
-| 卡片 body padding | 24px |
-| 卡片 header padding | 20px 24px |
-| 对话框 body padding | 24px |
-| 对话框 footer padding | 16px 24px |
-| 行内元素之间 | 8 / 12 / 16px |
-| 栅格 gutter | 20px |
-| 整页 main padding | 32px |
-
-### 4.2 圆角尺度
-
-| 元素 | 圆角 |
+| 变量 | 用途 |
 |------|------|
-| 卡片、对话框 | 24px |
-| 按钮、输入框、菜单项、input 类 | 12px |
-| Alert、空状态 | 16px |
-| 标签 | 8px |
-| 头像、小色块 | 6px |
-| 分页 active 项 | 10px |
+| `--font` | 界面全部文字（`-apple-system`、`Segoe UI`、`PingFang SC`、`Microsoft YaHei` 等） |
+| `--mono` | 路径、扩展名、Cron 表达式、任务 ID、错误信息 |
 
-### 4.3 阴影 / 模糊度
+数字统计使用 `font-variant-numeric: tabular-nums`，保证列对齐。
 
-模糊度统一 `blur(10px)`（卡片、对话框、侧边栏、按钮）。
+字号：页面标题 20px（窄屏 18px）、区块标题 15px、正文 14px、表格 13px、辅助信息 12px。
 
-阴影分四档：
+## 4. 间距、圆角
 
-```css
-/* sm —— 小元素：按钮 */
-0 4px 12px rgba(var(--color-primary-rgb), 0.3)
+- 圆角：面板 / 卡片 / 对话框 `--radius-lg` 10px；按钮、输入 `--radius` 6px；标签为胶囊形（999px），与方角按钮区分。
+- 不使用阴影；层级靠边框与底色区分。
+- 内容区内边距 28px（窄屏 12px），区块间距 24px。
 
-/* md —— 卡片默认 */
-0 8px 32px rgba(var(--color-primary-rgb), 0.12)
+## 5. 布局与响应式
 
-/* lg —— 卡片 hover、按钮 hover */
-0 12px 48px rgba(var(--color-primary-rgb), 0.18)
-0 8px 20px rgba(var(--color-primary-rgb), 0.4)
-
-/* xl —— 对话框 */
-0 24px 64px rgba(var(--color-primary-rgb), 0.2)
-```
-
-阴影颜色用 `--color-primary-rgb`，让阴影随主题色变化。
-
-## 5. 响应式
-
-### 5.1 断点
-
-沿用 element-plus 默认断点：
-
-| 名称 | 区间 | 典型设备 |
-|------|------|----------|
-| `xs` | < 768px | 手机 |
-| `sm` | ≥ 768px | 平板竖 |
-| `md` | ≥ 992px | 平板横 / 小屏笔记本 |
-| `lg` | ≥ 1200px | 主流笔记本 |
-| `xl` | ≥ 1920px | 大屏 |
-
-### 5.2 应用规范
-
-- **栅格**：使用 `<el-col :xs="24" :sm="12" :md="6">` 形式，`md` 起单行展示 4 卡。不用 `:span="6"` 写死。
-- **栅格垂直间距**：`<el-row :gutter="20">` 只控制水平间距，列堆叠时需在 scoped 加 `@media (min-width: 992px) { .el-col { margin-bottom: 0 } }`。
-- **表格列宽**：关键列用 `min-width` + `show-overflow-tooltip`，操作列固定 `width` 并加 `fixed="right"`。绝不能所有列写死 `width` 让表格只占 800px，右侧大片留白。
-- **整页最小宽**：以 1366px 笔记本可读为底线。低于该宽度允许出现侧滑布局，但功能必须可达。
+- 外框：左侧固定侧边栏（208px）+ 内容区。侧边栏含品牌、主导航（仪表盘 / 映射配置 / 任务）与「媒体库」列表。
+- 窄屏（≤768px，`useNarrow()`）：侧边栏收为 60px 只显示图标并隐藏媒体库；映射行改为两行（名称 + 操作 / 路径），隐藏运行柱；对话框宽度 `min(600px, 92vw)`，表单标签上置；分页器精简。
+- 登录页（`meta.public`）不渲染外框。
 
 ## 6. 组件规范
 
-### 6.1 卡片（el-card）
+### 6.1 映射行（Configs）
 
-公共样式在 `web/src/styles/element-plus-theme.css`，覆盖了 element-plus 的默认底色、阴影、圆角、padding。页面只在需要不同悬停效果时（如 Dashboard 的 stat-card 用 `scale(1.02) translateY(-4px)`）写 scoped 覆盖。
+`4px 色条 | 名称 + 模式与计划 | 源路径 → 目标路径 + 扩展名 | 运行柱 | 操作`。
 
-### 6.2 按钮（el-button）
+- 名称用映射颜色；计划用 `utils/cron.js` 的 `describeCron` 转成可读文字。
+- 目标路径用映射颜色 + `--hue-soft` 着底；中间投射线为渐变线 + 箭头。
+- 扩展名行显示媒体扩展名、`下载 …`（直接下载扩展名，映射颜色）与 STRM 模式（路径 / 直链）。
 
-| 变体 | 用途 | 视觉 |
-|------|------|------|
-| `primary` | 页面主操作 | 主题渐变 + 阴影 sm |
-| `success` | 创建类、可操作但非首要 | 绿渐变 |
-| `warning` | 编辑、修改类 | 橙渐变 |
-| `danger` | 删除等不可逆 | 红渐变 |
-| `text` | 列表内次要操作（如「查看详情」） | 主题色文本，hover 加浅底 |
-| 默认 | 取消、刷新 | 浅底深字 |
+### 6.2 运行柱（`components/RunBars.vue`）
 
-按钮 hover：
+最近 7 次运行，按时间正序；柱高按本组最大变化量（生成 + 下载 + 清理）归一，最低 15%；失败或部分失败为 `--bad`，运行中半透明；悬停显示时间、状态、变化数。数据来自 `GET /api/configs` 的 `recent_runs`。
 
-- 表格**外**按钮：`translateY(-2px)` + 阴影加深
-- 表格**内**按钮：`scale(1.04)` + `brightness(1.08)` + 阴影加深（`translateY` 会被 `.el-table .cell` 的 `overflow: hidden` 切掉）
+### 6.3 读数条（Dashboard）
 
-按钮 active：
+四项读数合并为一条横向面板，项间用竖线分隔，不做独立卡片。可跳转的读数整块为链接，悬停浅底。
 
-- 表格外：`translateY(0)`
-- 表格内：`scale(1)`
+### 6.4 文件统计（`components/TaskFileStats.vue`）
 
-### 6.3 表格（el-table）
+行内文字：`+生成`（成功色）、`↓ 下载`（品牌色）、`跳过 N`（弱文本）、`清理 N`（失败色）。生成数始终显示，其余为 0 时省略；每项悬停说明含义。
 
-强制规范：
+### 6.5 按钮
 
-- 关键列必须 `min-width` 且 `show-overflow-tooltip`，让 element-plus 自动分配剩余宽度。
-- 状态、模式、固定标签类列用 `width="80~110"` 锁死。
-- 操作列加 `fixed="right"`，宽度根据按钮数量定（单按钮 110、主+下拉 240）。
-- 所有表格必须配 `<template #empty><el-empty description="..." /></template>`，不用默认 "No Data"。
-- 行高度由公共样式保证（约 58px），不在页面内重复 padding 设置。
+- `primary`（品牌色实底）只给页面主操作（全部生成、登录、保存）。
+- 其余用默认按钮；行内次要操作折叠进「更多」下拉，删除项用 `divided` + `action-delete` 标红。
+- 不加悬停位移、缩放和渐变。
 
-### 6.4 操作列分层
+### 6.6 表格
 
-- 主操作（生成、查看详情）独立明示，用 primary / text 按钮。
-- 次操作（编辑、通知、复制）折叠到「更多」`el-dropdown`。
-- 危险操作（删除）放进同一个 dropdown 但用 `divided` 与 `class="action-delete"` 单独标红。
+- 外包一层白色面板（`.panel`），表头白底、弱文本、12px。
+- 关键列 `min-width`，状态 / 模式等固定列锁 `width`。
+- 行可点击时整行 `cursor: pointer` 并绑定 `@row-click`；悬停行左侧显示 3px 品牌色指示条。
+- 必须提供 `#empty` 插槽的 `el-empty`。
 
-历史教训：早期 Configs 把「生成 / 通知 / 编辑 / 删除」四个全彩渐变按钮排排坐，主次不分、视觉权重一致，且 1366 屏会被挤爆。**禁止再退回这种形态**。
+### 6.7 标签
 
-### 6.5 对话框（el-dialog）
-
-- 圆角 24px，毛玻璃边框，header 浅底主题色叠加。
-- footer 按钮顺序：取消（左，默认 button）→ 主操作（右，primary）。
-- 表单 label-width 固定 120px，过长 label 不允许换行。
-
-### 6.6 表单（el-form）
-
-- 输入框圆角 12px，focus 时用 inset 阴影 `box-shadow: 0 0 0 2px rgba(primary, 0.4) inset`。
-- 路径、Cron 表达式等"代码型"字段的 input 用 SF Mono。
-- 字段提示文案颜色走 `--color-text-muted`，不写 `#909399`。
-
-### 6.7 标签（el-tag）
-
-- 圆角 8px，无 border，padding 4px 12px，font-weight 600。
-- 用法语义：状态走 success/warning/danger/info，业务区分（如增量/全量）走 type 默认或 warning。
+胶囊形、无边框。任务状态：运行中 `primary`、已完成 `success`、部分失败 `warning`（完成但有错误）、失败 `danger`。逻辑集中在 `utils/task.js` 的 `taskStatus`。
 
 ### 6.8 空状态
 
-统一用 `el-empty`。`description` 文案保持简短（≤8 字），不要写「请点击右上角……添加」这类引导，违反"禁止解释性文案"。允许的例子："暂无配置" / "暂无任务记录"。
+统一用 `el-empty`，`description` ≤8 字（「暂无配置」「暂无任务记录」）。需要引导操作时放按钮，不写引导文案。
 
 ### 6.9 加载与反馈
 
 | 场景 | 反馈方式 |
 |------|----------|
-| 表格列表加载 | `v-loading` |
-| 异步操作按钮 | `:loading="..."` |
-| 数据未到的统计数字（首屏） | `el-skeleton` |
+| 列表首次加载 | `v-loading` |
+| 自动刷新（有运行中任务时每 3 秒，`useAutoRefresh`） | 静默，不显示遮罩、不弹错 |
+| 异步操作按钮 | `:loading` |
 | 操作成功 | `ElMessage.success(具体结果)` |
 | 操作失败 | `ElMessage.error(\`xxx 失败：${error.message}\`)` |
 
-错误信息必须把后端真实原因透出，不能吞掉。axios 响应拦截器（`web/src/api/index.js`）已经把后端 `{error: ...}` 标准化到 `error.message`，调用方直接读即可。
+错误信息必须透出后端真实原因。axios 响应拦截器已把后端 `{error: ...}` 标准化到 `error.message`。
 
-## 7. 微交互
+## 7. 动效
 
-### 7.1 transition 节奏
-
-| 用途 | 时长 | 缓动 |
-|------|------|------|
-| 颜色、阴影变化 | 0.2s | ease |
-| 大组件位移 / 缩放 | 0.25s | `cubic-bezier(0.4, 0, 0.2, 1)` |
-| 菜单项 hover | 0.2s | ease |
-
-短于 0.15s 用户察觉不到，长于 0.3s 显得拖沓。
-
-### 7.2 prefers-reduced-motion
-
-`element-plus-theme.css` 内必须包含全局兜底：
-
-```css
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-    transform: none !important;
-  }
-}
-```
-
-不针对单组件加，全局一段就够。
-
-### 7.3 cursor
-
-- 可点击元素必须 `cursor: pointer`。
-- 反过来：设了 `cursor: pointer` 必须有点击行为（包括 router 跳转）。Dashboard 的不可点击 stat 卡用 `.stat-card--static` 修饰类显式去除。
+- 不做入场动画、悬停位移或缩放；只保留 Element Plus 自带的展开 / 弹出过渡。
+- `prefers-reduced-motion: reduce` 时关闭动画与过渡。**禁止**全局写 `transform: none !important`：Element Plus 弹出层用 transform 定位，会导致下拉、提示错位。
 
 ## 8. 可访问性
 
-### 8.1 focus-visible
-
-所有可交互元素必须有可见的键盘焦点态。`element-plus-theme.css` 强制覆盖：
-
-```css
-.el-button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-```
-
-不要用 `outline: none` 而不补替代样式。
-
-### 8.2 对比度
-
-- 正文文本与背景对比 ≥ 4.5:1（WCAG AA）。
-- 大号文本（≥18px / 14px bold）≥ 3:1。
-- 浅色主题下禁止用 `--color-text-muted` 作为正文色。
-
-### 8.3 键盘导航
-
-- Tab 顺序与视觉顺序一致。
-- 表单 Enter 提交，对话框 Esc 关闭——element-plus 默认行为，不要禁用。
-- 图标按钮（仅 icon 无文字）必须有 `aria-label`。
+- 键盘焦点：按钮、导航链接 `:focus-visible` 显示 2px 品牌色描边。
+- 状态不只靠颜色区分：标签有文字，运行柱有悬停说明，停用映射在名称旁显示「已停用」。
+- 文本对比度：`--text`、`--muted`、`--brand`、语义色及映射 `text` 色在 `--panel`、`--bg`（映射色另含其 `soft` 底）上均 ≥ 4.5，满足 WCAG AA。
+- 非文字元素：映射 `hue` 色在白底上约 2.9～4.5，其中琥珀 `#D9850F` 低于 3:1；它们只用于色条、色块、运行柱，配合名称文字与悬停说明，不单独承载信息。
 
 ## 9. 工程约束
 
 ### 9.1 公共样式 vs scoped 样式
 
-**写在 `web/src/styles/element-plus-theme.css`：**
+- `element-plus-theme.css`：`:root` 变量、Element Plus 变量对齐、跨页组件覆盖（卡片、表格、标签、对话框、焦点、减少动效）。不带 `:deep`。
+- 页面 scoped：页面独有布局（映射行、读数条、媒体库卡片）。
 
-- 跨页共用的 element-plus 组件覆盖：`.el-card / .el-table / .el-button / .el-dialog / .el-form / .el-tag / .el-pagination / .el-alert`
-- 必须用更具体的 specificity（如 `td.el-table__cell` 而非 `.el-table td`）压过 element-plus 自身样式
-- 一律不带 `:deep`，因为本身就是全局
+### 9.2 :deep 与 Teleport
 
-**写在页面 scoped 内：**
+- scoped 无法穿透 Element Plus 内部 DOM 时用 `:deep(.el-xxx)`；所有页都需要的覆盖应搬去公共样式。
+- Teleport 出去的弹出层（`el-dropdown`、`el-tooltip`）`:deep` 不生效，用同文件内非 scoped `<style>` 块或 `popper-class`。
 
-- 页面独有的 layout（如 Dashboard 的 `.stat-card`、Configs 的 `.action-cell`）
-- 公共样式的「该页特例」（如 Tasks 表格行的 `cursor: pointer`）
+### 9.3 Element Plus 选择器优先级
 
-### 9.2 何时用 :deep
-
-- Vue scoped 样式无法穿透到 element-plus 内部 DOM，需要 `:deep(.el-xxx)`。
-- 但若该 :deep 选择器**所有页都需要**，应该搬去公共样式文件，而不是在每页重复。
-- Teleport 出去的 popper（如 `el-dropdown` 默认 teleport）`:deep` 不生效，必须用 `popper-class` + 同文件内非 scoped `<style>` 块。
-
-### 9.3 主题持久化与回退
-
-- `theme.js` 启动时 `initTheme()` 校验 localStorage，非法值回落到 `skyBlue`。
-- 切换器使用 `popper-class` 隔离样式，不要写 `:teleported="false"`（会被 header 的 `backdrop-filter` 创建的 stacking context 吃掉）。
-
-### 9.4 Element Plus 选择器优先级
-
-element-plus 内部用 `.el-table .el-table__cell`（specificity 0,2,0），覆盖时如果只写 `.el-table td`（0,1,1）会被吃掉。要写更具体或合并双 class 的选择器（`td.el-table__cell` = 0,1,1，但更可靠的是 `.el-table td.el-table__cell` = 0,2,1）。
+Element Plus 内部用 `.el-table .el-table__cell`（0,2,0），覆盖时写 `.el-table td.el-table__cell` 这类更具体的选择器；能用 `--el-*` 变量解决的优先用变量。
 
 ## 10. 反模式清单
 
-下列做法在历史代码里出现过且已经修复，今后**禁止再写**。
-
 ### 视觉层
 
-- ❌ 操作列堆 4 个全彩渐变按钮排排坐 → ✅ 主操作 + dropdown 更多
-- ❌ stat 卡片 `cursor: pointer` 但没有 click handler → ✅ 二选一
-- ❌ 4 张 stat 卡片用同等视觉权重，可点击与只读混在一起 → ✅ 只读卡用 `--static` 修饰类区分
-- ❌ stat-extra 用 `&nbsp;` 占位对齐 → ✅ 父容器 `min-height`
-- ❌ 表格列宽全部写死 `width` → ✅ 关键列 `min-width` + `show-overflow-tooltip`
-- ❌ 空状态用 `el-alert` 叠在表格外 → ✅ 表格内 `#empty` slot 用 `el-empty`
-- ❌ 空状态描述写「请点击右上角……」 → ✅ 简短到「暂无配置」
+- ❌ 毛玻璃、渐变背景、24px 大圆角、悬停浮起 → ✅ 白面板 + 细边框 + 10px 圆角，无悬停位移
+- ❌ 用多套主题色做「多彩」 → ✅ 颜色承载映射身份，品牌色固定
+- ❌ 映射颜色用在按钮或无关装饰上 → ✅ 只标识映射本身
+- ❌ 操作区堆多个彩色按钮 → ✅ 主操作 + 「更多」下拉
+- ❌ 可点击外观但没有点击行为（如 `cursor: pointer` 无 handler）→ ✅ 二者一致
+- ❌ 空状态写「请点击右上角……」 → ✅ 简短描述 + 按钮
 
 ### 样式层
 
-- ❌ 三个页面各自重写 200 行 `:deep()` 卡片 / 表格样式 → ✅ 统一搬去 `element-plus-theme.css`
-- ❌ 硬编码 `color: #909399` / `#475569` / `#94A3B8` → ✅ `var(--color-text-muted)` / `var(--color-text-secondary)`
-- ❌ `transform: translateY(-2px)` 加在表格内按钮上 → ✅ 表格内按钮用 `scale(1.04)`
-- ❌ 用 `.el-table td` 覆盖 padding（输给 element-plus 自身的 `.el-table .el-table__cell`）→ ✅ 用 `td.el-table__cell`
-- ❌ 用 `setInterval(1000)` 刷新 uptime → ✅ `setInterval(5000)` 累加 5
+- ❌ 硬编码 `#909399` 等色值 → ✅ `var(--muted)` 等变量
+- ❌ 每页重复写卡片 / 表格 `:deep` 样式 → ✅ 统一在公共样式
+- ❌ reduced-motion 里全局清除 transform → ✅ 只关动画与过渡
 
 ### 行为层
 
 - ❌ catch 里写死「xxx 失败」吞掉后端 message → ✅ 拼 `${error.message}`
-- ❌ 主题切换器 `:teleported="false"` 让下拉留在 backdrop-filter 容器内 → ✅ 默认 teleport，配 `popper-class`
-- ❌ Cron 预览前端硬算（与后端 robfig/cron 实际触发时间会偏差）→ ✅ 调 `POST /api/cron/preview`
-- ❌ 把"视频扩展名"写死在 UI 文案里限制用户 → ✅ "媒体扩展名" + `allow-create` 让用户自定义
-
-### 文档层
-
-- ❌ 在多个文档里维护同一份事实 → ✅ 单源 + 链接互引
-- ❌ 文档名用大写（`DESIGN_SYSTEM.md`）→ ✅ 统一小写
-- ❌ 写"以后再整理"占位段 → ✅ 直接删或改写
+- ❌ Cron 预览前端硬算 → ✅ 调 `POST /api/cron/preview`
+- ❌ 在登录页或路由解析前请求业务接口 → ✅ 路由解析到非公开页面后再加载
 
 ## 11. 引用与索引
 
-代码事实：
+- 公共样式与变量：`web/src/styles/element-plus-theme.css`
+- 映射颜色：`web/src/utils/mappingColor.js`、`web/src/stores/mappings.js`
+- 任务展示工具：`web/src/utils/task.js`、`web/src/utils/cron.js`
+- 公共组件：`web/src/components/{RunBars,TaskFileStats,ApiTokenSetting}.vue`
+- 外框与导航：`web/src/App.vue`
+- 页面：`web/src/views/{Dashboard,Configs,Tasks,Login}.vue`
 
-- 主题：`web/src/theme.js`
-- 公共样式：`web/src/styles/element-plus-theme.css`
-- 主题切换：`web/src/components/ThemeSwitcher.vue`
-- 入口：`web/src/main.js`
-- 页面：`web/src/views/{Dashboard,Tasks,Configs}.vue`
-
-相关规范文档：
+相关文档：
 
 - [系统架构](../system-architecture.md) —— 后端实现与前后端契约
 - [开发指南](../development-guide.md) —— 阅读路径与最小验证

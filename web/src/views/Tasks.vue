@@ -1,16 +1,13 @@
 <template>
   <div class="tasks">
-    <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>任务列表</span>
-          <el-button type="primary" @click="loadTasks()">
-            <el-icon><Refresh /></el-icon>
-            刷新
-          </el-button>
-        </div>
-      </template>
+    <div class="toolbar">
+      <span class="summary">共 {{ total }} 条记录</span>
+      <el-button @click="loadTasks()">
+        <el-icon><Refresh /></el-icon>刷新
+      </el-button>
+    </div>
 
+    <div class="panel">
       <el-table
         :data="tasks"
         v-loading="loading"
@@ -20,12 +17,18 @@
         <el-table-column prop="task_id" label="任务ID" width="110">
           <template #default="scope">
             <el-tooltip :content="scope.row.task_id" placement="top">
-              <el-text type="info" size="small">{{ shortTaskId(scope.row.task_id) }}</el-text>
+              <span class="task-id">{{ shortTaskId(scope.row.task_id) }}</span>
             </el-tooltip>
           </template>
         </el-table-column>
 
-        <el-table-column prop="config_name" label="配置名称" min-width="120" show-overflow-tooltip />
+        <el-table-column prop="config_name" label="映射" min-width="130">
+          <template #default="scope">
+            <span class="who" :style="colorByName(scope.row.config_name)">
+              <span class="swatch"></span>{{ scope.row.config_name }}
+            </span>
+          </template>
+        </el-table-column>
 
         <el-table-column prop="mode" label="模式" width="90">
           <template #default="scope">
@@ -77,7 +80,7 @@
           @current-change="handlePageChange"
         />
       </div>
-    </el-card>
+    </div>
 
     <!-- Task Detail Dialog -->
     <el-dialog
@@ -87,7 +90,7 @@
     >
       <el-descriptions :column="1" border v-if="currentTask">
         <el-descriptions-item label="任务ID">{{ currentTask.task_id }}</el-descriptions-item>
-        <el-descriptions-item label="配置名称">{{ currentTask.config_name }}</el-descriptions-item>
+        <el-descriptions-item label="映射">{{ currentTask.config_name }}</el-descriptions-item>
         <el-descriptions-item label="模式">
           <el-tag :type="currentTask.mode === 'full' ? 'warning' : ''">
             {{ modeText(currentTask.mode) }}
@@ -120,6 +123,7 @@ import TaskFileStats from '../components/TaskFileStats.vue'
 import { useAutoRefresh } from '../composables/useAutoRefresh'
 import { useNarrow } from '../composables/useBreakpoint'
 import { modeText, taskStatus, hasRunning, shortTaskId, formatTime, calculateDuration } from '../utils/task'
+import { colorByName, ensureMappings } from '../stores/mappings'
 
 const tasks = ref([])
 const loading = ref(false)
@@ -170,21 +174,59 @@ const showTaskDetail = (task) => {
 
 onMounted(() => {
   loadTasks()
+  ensureMappings().catch(err => console.error('Failed to load mappings:', err))
 })
 </script>
 
 <style scoped>
-.card-header {
+.toolbar {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  font-weight: 400;
-  color: var(--color-text);
-  font-family: 'Varela Round', sans-serif;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.toolbar .el-icon {
+  margin-right: 4px;
+}
+
+.summary {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 4px 16px 16px;
+}
+
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--hue-text);
+}
+
+.swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--hue);
+  flex: none;
+}
+
+.task-id {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .pagination-container {
-  margin-top: 24px;
+  margin-top: 16px;
   display: flex;
   justify-content: flex-end;
   overflow-x: auto;
@@ -194,16 +236,12 @@ onMounted(() => {
 .task-errors {
   white-space: pre-wrap;
   word-break: break-all;
+  font-family: var(--mono);
+  font-size: 12px;
 }
 
-/* Tasks 特有：行可点击查看详情 */
+/* 整行可点击查看详情 */
 :deep(.el-table__row) {
   cursor: pointer;
-}
-
-/* Tasks 特有：task_id 等宽显示 */
-:deep(.el-text) {
-  font-family: 'SF Mono', 'Monaco', 'Cascadia Code', monospace;
-  font-size: 12px;
 }
 </style>
