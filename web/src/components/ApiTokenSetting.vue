@@ -3,7 +3,7 @@
     <el-icon><Key /></el-icon>
   </el-button>
 
-  <el-dialog v-model="visible" title="API Token" width="420px" append-to-body>
+  <el-dialog v-model="visible" title="API Token" width="min(420px, 92vw)" append-to-body>
     <el-input
       v-model="tokenInput"
       type="password"

@@ -8,7 +8,6 @@
             <div class="stat-info">
               <div class="stat-value">{{ stats.configCount }}</div>
               <div class="stat-label">配置数量</div>
-              <div class="stat-extra">&nbsp;</div>
             </div>
           </div>
         </el-card>
@@ -20,7 +19,6 @@
             <div class="stat-info">
               <div class="stat-value">{{ stats.taskCount }}</div>
               <div class="stat-label">总任务数</div>
-              <div class="stat-extra">&nbsp;</div>
             </div>
           </div>
         </el-card>
@@ -32,7 +30,6 @@
             <div class="stat-info">
               <div class="stat-value">{{ systemInfo.version }}</div>
               <div class="stat-label">系统版本</div>
-              <div class="stat-extra">&nbsp;</div>
             </div>
           </div>
         </el-card>
@@ -65,40 +62,20 @@
             <el-table-column prop="mode" label="模式" width="90">
               <template #default="scope">
                 <el-tag size="small" :type="scope.row.mode === 'full' ? 'warning' : ''">
-                  {{ getModeText(scope.row.mode) }}
+                  {{ modeText(scope.row.mode) }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="status" label="状态" width="100">
+            <el-table-column prop="status" label="状态" width="110">
               <template #default="scope">
-                <el-tag
-                  :type="getStatusType(scope.row.status)"
-                  size="small"
-                >
-                  {{ getStatusText(scope.row.status) }}
+                <el-tag :type="taskStatus(scope.row).type" size="small">
+                  {{ taskStatus(scope.row).text }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="文件统计" min-width="200">
+            <el-table-column label="文件统计" min-width="260">
               <template #default="scope">
-                <div class="file-stats">
-                  <span class="stat-item">
-                    <el-icon color="#67C23A"><CirclePlus /></el-icon>
-                    {{ scope.row.files_created }}
-                  </span>
-                  <span class="stat-item">
-                    <el-icon color="#F56C6C"><CircleClose /></el-icon>
-                    {{ scope.row.files_deleted }}
-                  </span>
-                  <span class="stat-item">
-                    <el-icon color="#E6A23C"><Remove /></el-icon>
-                    {{ scope.row.files_skipped }}
-                  </span>
-                  <span class="stat-item">
-                    <el-icon color="#409EFF"><Download /></el-icon>
-                    {{ scope.row.files_downloaded || 0 }}
-                  </span>
-                </div>
+                <TaskFileStats :task="scope.row" />
               </template>
             </el-table-column>
             <el-table-column prop="started_at" label="开始时间" width="170">
@@ -126,6 +103,9 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../api'
+import TaskFileStats from '../components/TaskFileStats.vue'
+import { useAutoRefresh } from '../composables/useAutoRefresh'
+import { modeText, taskStatus, hasRunning, formatTime, calculateDuration } from '../utils/task'
 
 const stats = ref({
   uptime: '0s',
@@ -144,32 +124,35 @@ const recentTasks = ref([])
 let uptimeSeconds = 0
 let uptimeInterval = null
 
+// 最近任务中有运行中的任务时自动刷新
+const { scheduleIf } = useAutoRefresh(() => loadTasks().catch(err => console.error('Failed to refresh tasks:', err)))
+
+const loadTasks = async () => {
+  try {
+    const tasksData = await api.listTasks(1, 10)
+    recentTasks.value = tasksData.tasks || []
+    stats.value.taskCount = tasksData.total || 0
+  } finally {
+    scheduleIf(hasRunning(recentTasks.value))
+  }
+}
+
 const loadData = async () => {
   try {
-    // Load status
     const status = await api.getStatus()
     uptimeSeconds = status.uptime
     stats.value.uptime = formatUptime(uptimeSeconds)
     systemInfo.value.version = status.version
     systemInfo.value.startTime = formatTime(status.start_time)
 
-    // Load tasks (latest 10 records)
-    const tasksData = await api.listTasks(1, 10)
-    recentTasks.value = tasksData.tasks || []
-    stats.value.taskCount = tasksData.total || 0
+    await loadTasks()
 
-    // Load configs
     const configsData = await api.getConfigs()
     stats.value.configCount = configsData.configs ? configsData.configs.length : 0
   } catch (error) {
-    console.error('Failed to load data:', error)
+    console.error('Failed to load dashboard:', error)
     ElMessage.error(`加载数据失败：${error.message}`)
   }
-}
-
-const formatTime = (time) => {
-  if (!time) return '-'
-  return new Date(time).toLocaleString('zh-CN')
 }
 
 const formatUptime = (seconds) => {
@@ -178,48 +161,6 @@ const formatUptime = (seconds) => {
   const minutes = Math.floor((seconds % 3600) / 60)
   const secs = Math.floor(seconds % 60)
   return `${hours}h ${minutes}m ${secs}s`
-}
-
-const getModeText = (mode) => {
-  const modeMap = {
-    'incremental': '增量',
-    'full': '全量'
-  }
-  return modeMap[mode] || mode
-}
-
-const getStatusType = (status) => {
-  const types = {
-    'completed': 'success',
-    'running': 'warning',
-    'failed': 'danger'
-  }
-  return types[status] || 'info'
-}
-
-const getStatusText = (status) => {
-  const texts = {
-    'completed': '已完成',
-    'running': '运行中',
-    'failed': '失败'
-  }
-  return texts[status] || status
-}
-
-const calculateDuration = (start, end) => {
-  if (!start) return '-'
-  if (!end) return '进行中'
-
-  const startTime = new Date(start).getTime()
-  const endTime = new Date(end).getTime()
-  const seconds = Math.floor((endTime - startTime) / 1000)
-
-  if (seconds < 60) return `${seconds}s`
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${seconds % 60}s`
-
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
-  return `${hours}h ${minutes}m`
 }
 
 onMounted(() => {
@@ -335,23 +276,6 @@ onUnmounted(() => {
   font-weight: 400;
   color: var(--color-text);
   font-family: 'Varela Round', sans-serif;
-}
-
-.file-stats {
-  display: flex;
-  gap: 20px;
-}
-
-.stat-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: 'Nunito Sans', sans-serif;
-  font-size: 14px;
-  font-weight: 600;
-  padding: 4px 12px;
-  background: rgba(var(--color-primary-rgb), 0.08);
-  border-radius: 12px;
 }
 
 /* Dashboard 特有：表格行轻微缩放反馈 */

@@ -1,11 +1,13 @@
 <template>
   <el-container class="app-container">
-    <el-aside width="200px" class="sidebar">
+    <el-aside :width="isNarrow ? '64px' : '200px'" class="sidebar">
       <div class="logo">
-        <h2>OpenList-STRM</h2>
+        <h2>{{ isNarrow ? 'OS' : 'OpenList-STRM' }}</h2>
       </div>
       <el-menu
         :default-active="$route.path"
+        :collapse="isNarrow"
+        :collapse-transition="false"
         router
         background-color="transparent"
         text-color="rgba(255,255,255,0.75)"
@@ -46,8 +48,10 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import ThemeSwitcher from './components/ThemeSwitcher.vue'
 import ApiTokenSetting from './components/ApiTokenSetting.vue'
+import { useNarrow } from './composables/useBreakpoint'
 
 const route = useRoute()
+const isNarrow = useNarrow()
 
 const pageTitle = computed(() => {
   const titles = {
@@ -145,6 +149,31 @@ const pageTitle = computed(() => {
 
 :deep(.el-menu-item span) {
   font-weight: 400;
+}
+
+/* 折叠菜单宽度与侧边栏一致 */
+:deep(.el-menu--collapse) {
+  width: 64px;
+}
+
+/* 窄屏：收紧外边距，侧边栏仅显示图标 */
+@media (max-width: 768px) {
+  .header {
+    padding: 0 16px;
+    margin: 0 8px;
+  }
+
+  .header-title {
+    font-size: 18px;
+  }
+
+  .main-content {
+    padding: 16px 8px;
+  }
+
+  :deep(.el-menu-item) {
+    margin: 8px 6px;
+  }
 }
 </style>
 

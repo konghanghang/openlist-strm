@@ -4,7 +4,7 @@
       <template #header>
         <div class="card-header">
           <span>配置列表</span>
-          <div>
+          <div class="header-actions">
             <el-button type="success" @click="showAddDialog">
               <el-icon><Plus /></el-icon>
               新增配置
@@ -26,7 +26,16 @@
         v-loading="loading"
         style="width: 100%"
       >
-        <el-table-column prop="name" label="配置名称" min-width="140" show-overflow-tooltip />
+        <el-table-column prop="name" label="配置名称" min-width="160">
+          <template #default="scope">
+            <div class="name-cell">
+              <span class="name-text" :title="scope.row.name">{{ scope.row.name }}</span>
+              <el-tag :type="scope.row.strm_mode === 'http_url' ? 'danger' : 'primary'" size="small">
+                {{ scope.row.strm_mode === 'http_url' ? '直链' : '路径' }}
+              </el-tag>
+            </div>
+          </template>
+        </el-table-column>
 
         <el-table-column prop="source" label="源路径（Alist）" min-width="200" show-overflow-tooltip>
           <template #default="scope">
@@ -40,15 +49,15 @@
           </template>
         </el-table-column>
 
-        <el-table-column prop="extensions" label="扩展名" min-width="130" show-overflow-tooltip>
+        <el-table-column prop="extensions" label="扩展名" min-width="150">
           <template #default="scope">
-            <el-text size="small">{{ scope.row.extensions?.join(', ') }}</el-text>
-          </template>
-        </el-table-column>
-
-        <el-table-column prop="download_extensions" label="直接下载" min-width="110" show-overflow-tooltip>
-          <template #default="scope">
-            <el-text size="small">{{ scope.row.download_extensions?.length ? scope.row.download_extensions.join(', ') : '-' }}</el-text>
+            <div class="ext-cell">
+              <el-text size="small" truncated>{{ scope.row.extensions?.join(', ') }}</el-text>
+              <div v-if="scope.row.download_extensions?.length" class="ext-download">
+                <el-icon><Download /></el-icon>
+                <el-text size="small" truncated>{{ scope.row.download_extensions.join(', ') }}</el-text>
+              </div>
+            </div>
           </template>
         </el-table-column>
 
@@ -56,14 +65,6 @@
           <template #default="scope">
             <el-tag :type="scope.row.mode === 'full' ? 'warning' : ''" size="small">
               {{ scope.row.mode === 'incremental' ? '增量' : '全量' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-
-        <el-table-column prop="strm_mode" label="STRM模式" width="110">
-          <template #default="scope">
-            <el-tag :type="scope.row.strm_mode === 'http_url' ? 'danger' : 'primary'" size="small">
-              {{ scope.row.strm_mode === 'alist_path' ? '路径' : '直链' }}
             </el-tag>
           </template>
         </el-table-column>
@@ -85,7 +86,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="240" fixed="right">
+        <el-table-column label="操作" width="180" fixed="right">
           <template #default="scope">
             <div class="action-cell">
               <el-button
@@ -120,7 +121,7 @@
         </el-table-column>
 
         <template #empty>
-          <el-empty description="暂无配置，请点击右上角「新增配置」添加路径映射" />
+          <el-empty description="暂无配置" />
         </template>
       </el-table>
     </el-card>
@@ -129,9 +130,15 @@
     <el-dialog
       v-model="dialogVisible"
       :title="dialogMode === 'add' ? '新增配置' : '编辑配置'"
-      width="600px"
+      width="min(600px, 92vw)"
     >
-      <el-form :model="formData" :rules="formRules" ref="formRef" label-width="120px">
+      <el-form
+        :model="formData"
+        :rules="formRules"
+        ref="formRef"
+        :label-position="isNarrow ? 'top' : 'right'"
+        label-width="120px"
+      >
         <el-form-item label="配置名称" prop="name">
           <el-input v-model="formData.name" placeholder="例如: 电影" />
         </el-form-item>
@@ -374,8 +381,11 @@
 <script setup>
 import { ref, reactive, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, VideoPlay, Refresh, ArrowDown, Bell, Edit, Delete } from '@element-plus/icons-vue'
+import { Plus, VideoPlay, Refresh, ArrowDown, Bell, Edit, Delete, Download } from '@element-plus/icons-vue'
 import api from '../api'
+import { useNarrow } from '../composables/useBreakpoint'
+
+const isNarrow = useNarrow()
 
 const configs = ref([])
 const loading = ref(false)
@@ -808,6 +818,7 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   font-weight: 400;
   color: var(--color-text);
   font-family: 'Varela Round', sans-serif;
@@ -836,6 +847,47 @@ onMounted(() => {
 
 .cron-preview-error {
   margin-top: 4px;
+}
+
+/* 头部按钮窄屏换行 */
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.header-actions .el-button + .el-button {
+  margin-left: 0;
+}
+
+/* 名称列：名称 + STRM 模式标签 */
+.name-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 扩展名列：媒体扩展名 + 直接下载扩展名 */
+.ext-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ext-download {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--color-primary);
 }
 
 /* 操作列布局 */

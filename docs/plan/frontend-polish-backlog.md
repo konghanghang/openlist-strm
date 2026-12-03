@@ -76,7 +76,9 @@ ui-ux-pro-max 探索（2026-05-07）后留下一组「改一处全局观感提�
 项目大量 `transform: scale/translateY` + 0.2s/0.25s transitions，对前庭疾病敏感用户不友好，
 且违反 WCAG 2.3.3。
 
-**改法：** 在 `element-plus-theme.css` 末尾追加：
+**状态：** ✅ 已落地。注意：不能按下方原方案全局写 `transform: none !important`——Element Plus 弹出层默认用 transform 定位，会导致下拉/提示错位；实际实现只关闭动画与过渡，并单独取消 hover 位移。
+
+**原改法（已修正，勿照抄）：** 在 `element-plus-theme.css` 末尾追加：
 
 ```css
 @media (prefers-reduced-motion: reduce) {
@@ -119,6 +121,8 @@ ui-ux-pro-max 探索（2026-05-07）后留下一组「改一处全局观感提�
 
 ### P1-4 表格行 hover 反馈太轻
 
+**状态：** ✅ 已落地。
+
 **现状：** `web/src/styles/element-plus-theme.css:50-52`。行 hover 只有 `background-color: rgba(primary, 0.05)`，
 亮度变化极弱，扫表格时锚点不强。
 
@@ -159,6 +163,8 @@ ui-ux-pro-max 探索（2026-05-07）后留下一组「改一处全局观感提�
 
 ### P1-6 focus-visible 状态没显式定义
 
+**状态：** ✅ 已落地（按钮、菜单项）。输入框沿用现有 `.el-input__wrapper.is-focus` 聚焦样式，未另加 `focus-within` 规则。
+
 **现状：** 项目大量改写了 button hover/active，但 `:focus-visible` 状态没显式覆盖，
 键盘 Tab 用户可能看不到焦点位置。element-plus 默认的 outline 可能被改写过的 transform 干扰。
 
@@ -188,6 +194,8 @@ ui-ux-pro-max 探索（2026-05-07）后留下一组「改一处全局观感提�
 
 ### P2-7 el-empty 描述文案违反硬规则
 
+**状态：** ✅ 已落地。
+
 **现状：** `web/src/views/Configs.vue:117`：
 
 ```vue
@@ -207,6 +215,8 @@ Tasks.vue 的「暂无任务记录」已合规，保持不变。
 ---
 
 ### P2-8 Dashboard stat-extra 用 `&nbsp;` 占位对齐
+
+**状态：** ✅ 已落地。
 
 **现状：** `web/src/views/Dashboard.vue:11, 23, 35` 三处 `<div class="stat-extra">&nbsp;</div>`。
 `.stat-info { min-height: 86px }` 已经在 scoped 里设了，占位 div 是冗余。

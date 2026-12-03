@@ -262,3 +262,40 @@
   background: var(--color-primary);
   border-radius: 10px;
 }
+
+/* ---------- 表格行 hover 指示条 ---------- */
+.el-table__row:hover > td.el-table__cell:first-child {
+  box-shadow: inset 3px 0 0 var(--color-primary);
+}
+
+/* ---------- 键盘焦点可见 ---------- */
+.el-button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.el-menu-item:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+/* ---------- 系统减少动效偏好 ----------
+ * 不能全局清除 transform：Element Plus 弹出层用 transform 定位，清掉会导致下拉、提示错位。
+ * 这里只关动画/过渡，并取消各处 hover 位移与缩放。 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .el-button:hover,
+  .el-button:active,
+  .stat-card:hover,
+  .theme-button:hover,
+  .token-button:hover {
+    transform: none !important;
+  }
+}
