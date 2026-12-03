@@ -29,9 +29,17 @@ func NewClient(baseURL, token string, signEnable bool, timeout time.Duration) *C
 		signEnable: signEnable,
 		timeout:    timeout,
 		httpClient: &http.Client{
-			Timeout: timeout * time.Second,
+			Timeout: normalizeTimeout(timeout),
 		},
 	}
+}
+
+// normalizeTimeout 兼容两种配置写法：纯数字按秒解析（如 30），带单位按时长解析（如 "30s"）
+func normalizeTimeout(timeout time.Duration) time.Duration {
+	if timeout >= time.Second {
+		return timeout
+	}
+	return timeout * time.Second
 }
 
 // ListFiles lists files in the specified path

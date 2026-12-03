@@ -528,7 +528,12 @@ func (s *Server) handleCreateMapping(c *gin.Context) {
 		Enabled:      enabled,
 	}
 
+	if s.nameTaken(c, req.Name, 0) {
+		return
+	}
+
 	if err := s.db.CreateMapping(mapping); err != nil {
+		log.Printf("[Mapping] ERROR: Failed to create mapping %s: %v", req.Name, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create mapping"})
 		return
 	}
@@ -620,7 +625,12 @@ func (s *Server) handleUpdateMapping(c *gin.Context) {
 		existing.ForceRefresh = *req.ForceRefresh
 	}
 
+	if s.nameTaken(c, existing.Name, existing.ID) {
+		return
+	}
+
 	if err := s.db.UpdateMapping(existing); err != nil {
+		log.Printf("[Mapping] ERROR: Failed to update mapping %d: %v", existing.ID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update mapping"})
 		return
 	}
@@ -646,6 +656,16 @@ func (s *Server) handleUpdateMapping(c *gin.Context) {
 	})
 }
 
+// nameTaken 映射名已被其他映射占用时写入 409 并返回 true
+func (s *Server) nameTaken(c *gin.Context, name string, selfID uint) bool {
+	other, err := s.db.GetMappingByName(name)
+	if err != nil || other.ID == selfID {
+		return false
+	}
+	c.JSON(http.StatusConflict, gin.H{"error": fmt.Sprintf("mapping name already exists: %s", name)})
+	return true
+}
+
 // handleDeleteMapping handles deleting a mapping
 func (s *Server) handleDeleteMapping(c *gin.Context) {
 	id := c.Param("id")
@@ -655,13 +675,14 @@ func (s *Server) handleDeleteMapping(c *gin.Context) {
 		return
 	}
 
-	// Remove cron job first
-	s.scheduler.RemoveCronJob(mappingID)
-
+	// 数据库删除成功后再移除定时任务，避免删除失败时定时任务丢失
 	if err := s.db.DeleteMapping(mappingID); err != nil {
+		log.Printf("[Mapping] ERROR: Failed to delete mapping %d: %v", mappingID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete mapping"})
 		return
 	}
+
+	s.scheduler.RemoveCronJob(mappingID)
 
 	c.JSON(http.StatusOK, gin.H{"message": "mapping deleted successfully"})
 }

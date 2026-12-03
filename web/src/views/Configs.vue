@@ -456,7 +456,7 @@ const parseCronExpr = (expr) => {
     return
   }
 
-  const parts = expr.split(' ')
+  const parts = expr.trim().split(/\s+/)
   // 支持 5 字段（分钟级）和 6 字段（秒级）格式
   if (parts.length !== 5 && parts.length !== 6) {
     cronMode.value = 'custom'
@@ -473,29 +473,32 @@ const parseCronExpr = (expr) => {
     second = '0'
   }
 
+  // 预设只识别纯数字字段，范围、列表、步长等表达式交给自定义模式，避免编辑时被改写
+  const isNum = (v) => /^\d+$/.test(v)
+
   // 每隔N分钟: 0 */5 * * * *
-  if (second === '0' && minute.startsWith('*/') && hour === '*' && day === '*' && month === '*' && weekday === '*') {
+  if (second === '0' && /^\*\/\d+$/.test(minute) && hour === '*' && day === '*' && month === '*' && weekday === '*') {
     cronMode.value = 'interval_minutes'
     cronIntervalMinutes.value = parseInt(minute.substring(2))
     return
   }
 
   // 每小时: 0 0 * * * *
-  if (second === '0' && hour === '*' && day === '*' && month === '*' && weekday === '*') {
+  if (second === '0' && isNum(minute) && hour === '*' && day === '*' && month === '*' && weekday === '*') {
     cronMode.value = 'hourly'
     cronMinute.value = parseInt(minute)
     return
   }
 
   // 每天: 0 0 2 * * *
-  if (second === '0' && day === '*' && month === '*' && weekday === '*') {
+  if (second === '0' && isNum(minute) && isNum(hour) && day === '*' && month === '*' && weekday === '*') {
     cronMode.value = 'daily'
     cronDailyTime.value = `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
     return
   }
 
   // 每周: 0 0 2 * * 0
-  if (second === '0' && day === '*' && month === '*' && weekday !== '*') {
+  if (second === '0' && isNum(minute) && isNum(hour) && day === '*' && month === '*' && isNum(weekday)) {
     cronMode.value = 'weekly'
     cronWeekday.value = parseInt(weekday)
     cronWeeklyTime.value = `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
@@ -503,7 +506,7 @@ const parseCronExpr = (expr) => {
   }
 
   // 每月: 0 0 2 1 * *
-  if (second === '0' && month === '*' && weekday === '*' && day !== '*') {
+  if (second === '0' && isNum(minute) && isNum(hour) && month === '*' && weekday === '*' && isNum(day)) {
     cronMode.value = 'monthly'
     cronMonthDay.value = parseInt(day)
     cronMonthlyTime.value = `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
@@ -685,7 +688,8 @@ const handleDelete = async (config) => {
     ElMessage.success('配置删除成功')
     loadConfigs()
   } catch (error) {
-    if (error !== 'cancel') {
+    // 确认框取消或关闭时 reject 'cancel' / 'close'，不算失败
+    if (error !== 'cancel' && error !== 'close') {
       console.error('Failed to delete config:', error)
       ElMessage.error(`删除配置失败：${error.message}`)
     }

@@ -503,3 +503,13 @@ func TestHTTP_ErrorResponse(t *testing.T) {
 		t.Error("ListFiles() expected error for HTTP error, got nil")
 	}
 }
+
+func TestNormalizeTimeout(t *testing.T) {
+	// 纯数字配置被解析为纳秒，按秒处理；带单位的配置保持原值
+	if got := normalizeTimeout(30); got != 30*time.Second {
+		t.Errorf("normalizeTimeout(30) = %v, want 30s", got)
+	}
+	if got := normalizeTimeout(30 * time.Second); got != 30*time.Second {
+		t.Errorf("normalizeTimeout(30s) = %v, want 30s", got)
+	}
+}
