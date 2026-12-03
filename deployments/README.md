@@ -78,6 +78,9 @@ docker-compose restart
 # 重新构建并启动
 docker-compose up -d --build
 
+# 手动构建并写入版本号（未传入时 /health 返回 dev）
+docker build --build-arg VERSION=v1.0.0 -t openlist-strm:latest .
+
 # 查看服务状态
 docker-compose ps
 

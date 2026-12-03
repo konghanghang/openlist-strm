@@ -35,8 +35,8 @@ log:
   level: "info"  # debug, info, warn, error
   file: ""  # Empty string outputs to stdout (recommended for Docker)
             # Set to "./logs/openlist-strm.log" for file logging
-  max_size: 100  # MB
-  max_backups: 3
+  max_size: 100  # 单个日志文件上限（MB），超过后轮转，仅 file 非空时生效
+  max_backups: 3  # 保留的历史日志文件数
 
 # Database configuration
 database:

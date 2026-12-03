@@ -444,10 +444,10 @@ func TestFileItem_IsVideo(t *testing.T) {
 			want:       false,
 		},
 		{
-			name:       "case sensitive",
+			name:       "case insensitive",
 			fileItem:   FileItem{Name: "movie.MP4", IsDir: false},
 			extensions: []string{"mp4"},
-			want:       false, // Current implementation is case-sensitive
+			want:       true,
 		},
 		{
 			name:       "no extension",

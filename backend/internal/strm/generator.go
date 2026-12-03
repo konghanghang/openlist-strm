@@ -65,15 +65,7 @@ func (g *Generator) Generate(ctx context.Context, opts GenerateOptions) (*Genera
 		return nil, fmt.Errorf("failed to create target directory: %w", err)
 	}
 
-	// Full mode: clean target directory
-	if opts.Mode == "full" {
-		log.Printf("[TraceID: %s] Cleaning target directory: %s", traceID, opts.TargetPath)
-		if err := cleanDirectory(opts.TargetPath); err != nil {
-			return nil, fmt.Errorf("failed to clean directory: %w", err)
-		}
-	}
-
-	// List all video files from Alist
+	// 先完成 Alist 扫描，扫描失败时不改动目标目录
 	refreshMsg := ""
 	if opts.ForceRefresh {
 		refreshMsg = " (force refresh)"
@@ -102,10 +94,8 @@ func (g *Generator) Generate(ctx context.Context, opts GenerateOptions) (*Genera
 	mu := &sync.Mutex{}
 
 	for _, file := range files {
-		select {
-		case <-ctx.Done():
-			return result, ctx.Err()
-		default:
+		if ctx.Err() != nil {
+			break
 		}
 
 		wg.Add(1)
@@ -116,7 +106,7 @@ func (g *Generator) Generate(ctx context.Context, opts GenerateOptions) (*Genera
 			defer func() { <-sem }() // Release semaphore
 
 			// Generate STRM file
-			created, err := g.generateSTRMFile(ctx, f, opts, traceID)
+			created, err := g.generateSTRMFile(ctx, f, opts)
 			if err != nil {
 				mu.Lock()
 				result.Errors = append(result.Errors, err)
@@ -138,19 +128,38 @@ func (g *Generator) Generate(ctx context.Context, opts GenerateOptions) (*Genera
 
 	wg.Wait()
 
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
+
+	// full 模式：删除源端已不存在的 .strm，保留刮削生成的其他文件
+	if opts.Mode == "full" {
+		expected := make(map[string]struct{}, len(files))
+		for _, f := range files {
+			expected[strmPathFor(f, opts)] = struct{}{}
+		}
+		deleted, err := removeStaleSTRM(opts.TargetPath, expected)
+		result.FilesDeleted = deleted
+		if err != nil {
+			result.Errors = append(result.Errors, fmt.Errorf("failed to remove stale STRM files: %w", err))
+		}
+		log.Printf("[TraceID: %s] Full mode cleanup: removed %d stale STRM files under %s", traceID, deleted, opts.TargetPath)
+	}
+
 	return result, nil
+}
+
+// strmPathFor 计算源文件对应的本地 STRM 路径
+func strmPathFor(file alist.FileItem, opts GenerateOptions) string {
+	relPath := strings.TrimPrefix(file.Path, opts.SourcePath)
+	relPath = strings.TrimPrefix(relPath, "/")
+	return changeExtension(filepath.Join(opts.TargetPath, relPath), ".strm")
 }
 
 // generateSTRMFile generates a single STRM file
 // Returns (created, error) where created is true if a new file was created
-func (g *Generator) generateSTRMFile(ctx context.Context, file alist.FileItem, opts GenerateOptions, traceID string) (bool, error) {
-	// Calculate relative path from full path
-	relPath := strings.TrimPrefix(file.Path, opts.SourcePath)
-	relPath = strings.TrimPrefix(relPath, "/")
-
-	// Calculate target STRM file path
-	strmPath := filepath.Join(opts.TargetPath, relPath)
-	strmPath = changeExtension(strmPath, ".strm")
+func (g *Generator) generateSTRMFile(ctx context.Context, file alist.FileItem, opts GenerateOptions) (bool, error) {
+	strmPath := strmPathFor(file, opts)
 
 	// Create parent directory
 	parentDir := filepath.Dir(strmPath)
@@ -188,24 +197,40 @@ func (g *Generator) generateSTRMFile(ctx context.Context, file alist.FileItem, o
 	return true, nil
 }
 
-// cleanDirectory removes all files in a directory
-func cleanDirectory(dir string) error {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
-	}
+// removeStaleSTRM 删除 dir 下不在 expected 中的 .strm 文件，并清理因此变空的子目录
+func removeStaleSTRM(dir string, expected map[string]struct{}) (int, error) {
+	deleted := 0
+	var dirs []string
 
-	for _, entry := range entries {
-		path := filepath.Join(dir, entry.Name())
-		if err := os.RemoveAll(path); err != nil {
+	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
 			return err
 		}
+		if d.IsDir() {
+			if path != dir {
+				dirs = append(dirs, path)
+			}
+			return nil
+		}
+		if !strings.EqualFold(filepath.Ext(path), ".strm") {
+			return nil
+		}
+		if _, ok := expected[path]; ok {
+			return nil
+		}
+		if err := os.Remove(path); err != nil {
+			return err
+		}
+		deleted++
+		return nil
+	})
+
+	// 逆序删除，子目录先于父目录；非空目录删除失败直接忽略
+	for i := len(dirs) - 1; i >= 0; i-- {
+		_ = os.Remove(dirs[i])
 	}
 
-	return nil
+	return deleted, err
 }
 
 // changeExtension changes the file extension

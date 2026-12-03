@@ -21,7 +21,7 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 
 ## 2. 启动流程
 
-当前启动入口是 [backend/cmd/server/main.go](/Users/konghang/data/github/openlist-strm/backend/cmd/server/main.go:1)。
+当前启动入口是 [backend/cmd/server/main.go](../backend/cmd/server/main.go)。
 
 启动顺序：
 
@@ -42,8 +42,8 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 
 文件：
 
-- [backend/internal/config/config.go](/Users/konghang/data/github/openlist-strm/backend/internal/config/config.go:1)
-- [backend/internal/config/loader.go](/Users/konghang/data/github/openlist-strm/backend/internal/config/loader.go:1)
+- [backend/internal/config/config.go](../backend/internal/config/config.go)
+- [backend/internal/config/loader.go](../backend/internal/config/loader.go)
 
 职责：
 
@@ -56,13 +56,14 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 - 路径映射不再从 YAML 读取，而是由 Web UI 写入 SQLite
 - `web.username` 和 `web.password` 目前仍存在于配置中，但当前版本未形成真正的前端登录边界
 - `media_server` 配置用于任务完成后的 Emby/Jellyfin 通知
+- 配置 `log.file` 后，标准库 `log` 与 `logger` 输出都会写入该文件，并按 `max_size`（MB）/`max_backups` 轮转
 
 ### 3.2 存储模块
 
 文件：
 
-- [backend/internal/storage/models.go](/Users/konghang/data/github/openlist-strm/backend/internal/storage/models.go:1)
-- [backend/internal/storage/sqlite.go](/Users/konghang/data/github/openlist-strm/backend/internal/storage/sqlite.go:1)
+- [backend/internal/storage/models.go](../backend/internal/storage/models.go)
+- [backend/internal/storage/sqlite.go](../backend/internal/storage/sqlite.go)
 
 职责：
 
@@ -80,8 +81,8 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 
 文件：
 
-- [backend/internal/alist/client.go](/Users/konghang/data/github/openlist-strm/backend/internal/alist/client.go:1)
-- [backend/internal/alist/types.go](/Users/konghang/data/github/openlist-strm/backend/internal/alist/types.go:1)
+- [backend/internal/alist/client.go](../backend/internal/alist/client.go)
+- [backend/internal/alist/types.go](../backend/internal/alist/types.go)
 
 职责：
 
@@ -94,7 +95,7 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 
 文件：
 
-- [backend/internal/strm/generator.go](/Users/konghang/data/github/openlist-strm/backend/internal/strm/generator.go:1)
+- [backend/internal/strm/generator.go](../backend/internal/strm/generator.go)
 
 职责：
 
@@ -105,15 +106,17 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 
 当前稳定事实：
 
-- `full` 模式会先清空目标目录
-- `incremental` 模式下，目标 `.strm` 已存在则直接跳过
+- 先完成 Alist 递归扫描，扫描失败时不改动目标目录
+- `full` 模式覆盖写入全部 `.strm`，再删除源端已不存在的 `.strm` 并清理因此变空的子目录；`.nfo`、海报等非 `.strm` 文件保留，删除数计入 `files_deleted`
+- `incremental` 模式下，目标 `.strm` 已存在则直接跳过，不删除失效 `.strm`（PRD 2.1.3 的增量删除尚未实现）
+- 扩展名匹配不区分大小写
 - 同名不同扩展名文件会按扩展优先级去重
 
 ### 3.5 调度器
 
 文件：
 
-- [backend/internal/scheduler/scheduler.go](/Users/konghang/data/github/openlist-strm/backend/internal/scheduler/scheduler.go:1)
+- [backend/internal/scheduler/scheduler.go](../backend/internal/scheduler/scheduler.go)
 
 职责：
 
@@ -125,21 +128,24 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 当前稳定事实：
 
 - Cron 表达式以映射记录中的 `cron_expr` 为准
-- 手动触发和 API 触发最终都会走 `RunMapping` / `RunAll`
+- 手动触发和 API 触发最终都会走 `RunMapping` / `RunAll`；请求中的 `mode` 会覆盖映射自身的更新模式
+- `RunAll` 为每个映射生成独立 `task_id`，接口返回的 `task_id` 仅作为批次标识出现在日志中
+- 同一映射同一时刻只允许一个任务执行，重复触发会被跳过并记录日志
+- 服务启动时把遗留的 `running` 任务标记为 `failed`
 - 任务执行使用 `task_id` 作为 trace id 写日志
 
 ### 3.6 API 服务
 
 文件：
 
-- [backend/internal/api/router.go](/Users/konghang/data/github/openlist-strm/backend/internal/api/router.go:1)
-- [backend/internal/api/handlers.go](/Users/konghang/data/github/openlist-strm/backend/internal/api/handlers.go:1)
-- [backend/internal/api/middleware.go](/Users/konghang/data/github/openlist-strm/backend/internal/api/middleware.go:1)
+- [backend/internal/api/router.go](../backend/internal/api/router.go)
+- [backend/internal/api/handlers.go](../backend/internal/api/handlers.go)
+- [backend/internal/api/middleware.go](../backend/internal/api/middleware.go)
 
 职责：
 
 - 提供健康检查、任务查询、映射配置管理、Webhook 触发、状态查询
-- 在配置了 `api.token` 时启用 Token 鉴权
+- 在配置了 `api.token` 时启用 Token 鉴权，接受 `X-API-Token`、`Authorization: <token>` 与 `Authorization: Bearer <token>`；Web UI 通过右上角钥匙图标把 Token 存入浏览器 `localStorage`
 
 当前稳定事实：
 
@@ -147,13 +153,14 @@ OpenList-STRM 当前是一个单仓库、单后端进程 + 单前端构建产物
 - 业务 API 路由挂在 `/api` 下
 - `POST /api/generate` 支持触发全部映射或指定映射
 - `POST /api/webhook` 用于外部事件触发
+- `/health` 与 `/api/status` 返回构建时注入的 `main.version`
 - `POST /api/cron/preview` 接收 6 字段 cron 表达式，返回未来 N 次（1~10）触发时间，时区与调度器一致；与 createMapping 校验严格对齐，不接受 5 字段
 
 ### 3.7 Web UI 托管
 
 文件：
 
-- [backend/internal/web/handler.go](/Users/konghang/data/github/openlist-strm/backend/internal/web/handler.go:1)
+- [backend/internal/web/handler.go](../backend/internal/web/handler.go)
 - `web/src/**`
 
 职责：

@@ -131,7 +131,7 @@ curl -X POST http://localhost:8080/api/webhook \
   -d '{"path": "/aliyun/movies/new-movie.mp4", "event": "file.upload"}'
 ```
 
-If API Token is configured, requests must include the `Authorization: Bearer <token>` header.
+If API Token is configured, requests must include the `X-API-Token: <token>` or `Authorization: Bearer <token>` header; in the Web UI, click the key icon at the top right to enter the token.
 
 For detailed API and Webhook usage, see the [Webhook Integration Guide](./deployments/WEBHOOK.md).
 

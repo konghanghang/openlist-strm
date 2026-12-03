@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"time"
@@ -78,85 +79,29 @@ func (n *MediaServerNotifier) NotifyLibraryScan(ctx context.Context, strmPath st
 
 // notifyEmby 通知 Emby 扫描
 func (n *MediaServerNotifier) notifyEmby(ctx context.Context, strmPath string) error {
-	if n.config.Emby.URL == "" || n.config.Emby.APIKey == "" {
-		log.Printf("[Emby] Skipping: URL or API Key not configured")
-		return nil
-	}
-
-	var url string
-	var requestBody []byte
-
-	if n.config.Emby.ScanMode == "path" && len(n.config.Emby.PathMapping) > 0 {
-		// 路径映射模式：扫描特定路径
-		mappedPath := n.mapPath(strmPath, n.config.Emby.PathMapping)
-		url = fmt.Sprintf("%s/Library/Media/Updated?api_key=%s", n.config.Emby.URL, n.config.Emby.APIKey)
-
-		// 构建请求体
-		updates := map[string]interface{}{
-			"Updates": []map[string]string{
-				{
-					"Path":       mappedPath,
-					"UpdateType": "Created",
-				},
-			},
-		}
-		var err error
-		requestBody, err = json.Marshal(updates)
-		if err != nil {
-			return fmt.Errorf("failed to marshal request body: %w", err)
-		}
-
-		log.Printf("[Emby] Notifying path scan: %s -> %s", strmPath, mappedPath)
-	} else {
-		// 全局扫描模式
-		url = fmt.Sprintf("%s/Library/Refresh?api_key=%s", n.config.Emby.URL, n.config.Emby.APIKey)
-		log.Printf("[Emby] Notifying full library scan")
-	}
-
-	// 发送 POST 请求
-	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewBuffer(requestBody))
-	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
-	}
-
-	if len(requestBody) > 0 {
-		req.Header.Set("Content-Type", "application/json")
-	}
-
-	resp, err := n.client.Do(req)
-	if err != nil {
-		return fmt.Errorf("failed to send request: %w", err)
-	}
-	defer func() {
-		if err := resp.Body.Close(); err != nil {
-			log.Printf("[Emby] WARNING: Failed to close response body: %v", err)
-		}
-	}()
-
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("emby returned status code: %d", resp.StatusCode)
-	}
-
-	log.Printf("[Emby] ✅ Notification sent successfully")
-	return nil
+	return n.notifyServer(ctx, "Emby", n.config.Emby, strmPath)
 }
 
 // notifyJellyfin 通知 Jellyfin 扫描
 func (n *MediaServerNotifier) notifyJellyfin(ctx context.Context, strmPath string) error {
-	if n.config.Jellyfin.URL == "" || n.config.Jellyfin.APIKey == "" {
-		log.Printf("[Jellyfin] Skipping: URL or API Key not configured")
+	return n.notifyServer(ctx, "Jellyfin", n.config.Jellyfin, strmPath)
+}
+
+// notifyServer 按实例配置发起路径扫描或全库扫描；Emby 与 Jellyfin 接口一致
+func (n *MediaServerNotifier) notifyServer(ctx context.Context, label string, inst config.MediaServerInstance, strmPath string) error {
+	if inst.URL == "" || inst.APIKey == "" {
+		log.Printf("[%s] Skipping: URL or API Key not configured", label)
 		return nil
 	}
 
-	var url string
+	var endpoint string
 	var requestBody []byte
 
-	if n.config.Jellyfin.ScanMode == "path" && len(n.config.Jellyfin.PathMapping) > 0 {
+	if inst.ScanMode == "path" && len(inst.PathMapping) > 0 {
 		// 路径映射模式：扫描特定路径
-		mappedPath := n.mapPath(strmPath, n.config.Jellyfin.PathMapping)
-		url = fmt.Sprintf("%s/Library/Media/Updated?api_key=%s", n.config.Jellyfin.URL, n.config.Jellyfin.APIKey)
+		mappedPath := n.mapPath(strmPath, inst.PathMapping)
+		endpoint = "/Library/Media/Updated"
 
-		// 构建请求体
 		updates := map[string]interface{}{
 			"Updates": []map[string]string{
 				{
@@ -171,17 +116,17 @@ func (n *MediaServerNotifier) notifyJellyfin(ctx context.Context, strmPath strin
 			return fmt.Errorf("failed to marshal request body: %w", err)
 		}
 
-		log.Printf("[Jellyfin] Notifying path scan: %s -> %s", strmPath, mappedPath)
+		log.Printf("[%s] Notifying path scan: %s -> %s", label, strmPath, mappedPath)
 	} else {
 		// 全局扫描模式
-		url = fmt.Sprintf("%s/Library/Refresh?api_key=%s", n.config.Jellyfin.URL, n.config.Jellyfin.APIKey)
-		log.Printf("[Jellyfin] Notifying full library scan")
+		endpoint = "/Library/Refresh"
+		log.Printf("[%s] Notifying full library scan", label)
 	}
 
-	// 发送 POST 请求
-	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewBuffer(requestBody))
+	reqURL := fmt.Sprintf("%s%s?api_key=%s", inst.URL, endpoint, url.QueryEscape(inst.APIKey))
+	req, err := http.NewRequestWithContext(ctx, "POST", reqURL, bytes.NewBuffer(requestBody))
 	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
+		return fmt.Errorf("failed to create request: %s", redactKey(err, inst.APIKey))
 	}
 
 	if len(requestBody) > 0 {
@@ -190,20 +135,28 @@ func (n *MediaServerNotifier) notifyJellyfin(ctx context.Context, strmPath strin
 
 	resp, err := n.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("failed to send request: %w", err)
+		// 错误信息包含完整 URL，需去掉 api_key 再记录
+		return fmt.Errorf("failed to send request: %s", redactKey(err, inst.APIKey))
 	}
 	defer func() {
 		if err := resp.Body.Close(); err != nil {
-			log.Printf("[Jellyfin] WARNING: Failed to close response body: %v", err)
+			log.Printf("[%s] WARNING: Failed to close response body: %v", label, err)
 		}
 	}()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("jellyfin returned status code: %d", resp.StatusCode)
+		return fmt.Errorf("%s returned status code: %d", strings.ToLower(label), resp.StatusCode)
 	}
 
-	log.Printf("[Jellyfin] ✅ Notification sent successfully")
+	log.Printf("[%s] ✅ Notification sent successfully", label)
 	return nil
+}
+
+// redactKey 把错误信息中的 API Key（含 URL 编码形式）替换为 ***
+func redactKey(err error, key string) string {
+	msg := err.Error()
+	msg = strings.ReplaceAll(msg, url.QueryEscape(key), "***")
+	return strings.ReplaceAll(msg, key, "***")
 }
 
 // mapPath 将 OpenList-STRM 路径映射为媒体服务器路径

@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"gopkg.in/natefinch/lumberjack.v2"
+
 	"github.com/konghanghang/openlist-strm/internal/config"
 )
 
@@ -16,9 +18,12 @@ var (
 	Warn  *log.Logger
 	Error *log.Logger
 	Debug *log.Logger
+
+	fileWriter *lumberjack.Logger
 )
 
 // Init initializes the logger
+// 配置了 log.file 时按 max_size(MB)/max_backups 轮转；标准库 log 同步输出到相同目标
 func Init(cfg *config.LogConfig) error {
 	var writers []io.Writer
 
@@ -27,22 +32,23 @@ func Init(cfg *config.LogConfig) error {
 
 	// Log to file if configured
 	if cfg.File != "" {
-		// Create log directory
 		dir := filepath.Dir(cfg.File)
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			return fmt.Errorf("failed to create log directory: %w", err)
 		}
 
-		// Open log file
-		logFile, err := os.OpenFile(cfg.File, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0666)
-		if err != nil {
-			return fmt.Errorf("failed to open log file: %w", err)
+		fileWriter = &lumberjack.Logger{
+			Filename:   cfg.File,
+			MaxSize:    cfg.MaxSize,
+			MaxBackups: cfg.MaxBackups,
 		}
-
-		writers = append(writers, logFile)
+		writers = append(writers, fileWriter)
 	}
 
 	multiWriter := io.MultiWriter(writers...)
+
+	// 业务包直接使用标准库 log，统一到同一输出
+	log.SetOutput(multiWriter)
 
 	// Initialize loggers
 	Info = log.New(multiWriter, "[INFO] ", log.Ldate|log.Ltime|log.Lshortfile)
@@ -60,6 +66,7 @@ func Init(cfg *config.LogConfig) error {
 
 // Close closes any open log files
 func Close() {
-	// For now, we don't need to explicitly close
-	// because we're using the default loggers
+	if fileWriter != nil {
+		_ = fileWriter.Close()
+	}
 }

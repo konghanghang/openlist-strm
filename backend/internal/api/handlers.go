@@ -66,7 +66,7 @@ var serverStartTime = time.Now()
 func (s *Server) handleHealth(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"status":  "ok",
-		"version": "1.0.0",
+		"version": s.version,
 	})
 }
 
@@ -106,11 +106,13 @@ func (s *Server) handleGenerate(c *gin.Context) {
 		if req.Path == "" {
 			// Run all mappings
 			log.Printf("[TraceID: %s] Running all enabled mappings", traceID)
-			_ = s.scheduler.RunAll(ctx) // Error already logged by RunAll
+			_ = s.scheduler.RunAll(ctx, req.Mode) // Error already logged by RunAll
 		} else {
 			// Run specific mapping
 			log.Printf("[TraceID: %s] Running specific mapping: %s", traceID, req.Path)
-			_ = s.scheduler.RunMappingByName(ctx, req.Path) // Error already logged
+			if err := s.scheduler.RunMappingByName(ctx, req.Path, req.Mode); err != nil {
+				log.Printf("[TraceID: %s] Generate failed: %v", traceID, err)
+			}
 		}
 	}()
 
@@ -238,7 +240,7 @@ func (s *Server) handleGetStatus(c *gin.Context) {
 	uptime := time.Since(serverStartTime).Seconds()
 
 	c.JSON(http.StatusOK, StatusResponse{
-		Version:   "1.0.0",
+		Version:   s.version,
 		Uptime:    int64(uptime),
 		StartTime: serverStartTime,
 	})
@@ -426,7 +428,9 @@ func (s *Server) handleWebhook(c *gin.Context) {
 
 	// 后台执行任务
 	go func() {
-		_ = s.scheduler.RunMappingByName(ctx, matchedMappingName) // Error already logged
+		if err := s.scheduler.RunMappingByName(ctx, matchedMappingName, execMode); err != nil {
+			log.Printf("[TraceID: %s] Webhook generation failed: %v", traceID, err)
+		}
 	}()
 
 	c.JSON(http.StatusOK, WebhookResponse{
@@ -502,8 +506,7 @@ func (s *Server) handleCreateMapping(c *gin.Context) {
 		return
 	}
 
-	// Validate cron expression if provided
-	// Support both 5-field (minute-based) and 6-field (second-based) cron expressions
+	// 校验 cron 表达式，仅支持 6 字段（含秒）
 	if req.CronExpr != "" {
 		parser := cron.NewParser(cron.Second | cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow)
 		if _, err := parser.Parse(req.CronExpr); err != nil {
@@ -598,8 +601,7 @@ func (s *Server) handleUpdateMapping(c *gin.Context) {
 		existing.STRMMode = req.STRMMode
 	}
 
-	// Validate and update cron expression
-	// Support both 5-field (minute-based) and 6-field (second-based) cron expressions
+	// 校验并更新 cron 表达式，仅支持 6 字段（含秒）
 	if req.CronExpr != existing.CronExpr {
 		if req.CronExpr != "" {
 			parser := cron.NewParser(cron.Second | cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow)

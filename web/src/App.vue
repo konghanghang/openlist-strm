@@ -30,6 +30,7 @@
       <el-header class="header">
         <div class="header-title">{{ pageTitle }}</div>
         <div class="header-actions">
+          <ApiTokenSetting />
           <ThemeSwitcher />
         </div>
       </el-header>
@@ -44,6 +45,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import ThemeSwitcher from './components/ThemeSwitcher.vue'
+import ApiTokenSetting from './components/ApiTokenSetting.vue'
 
 const route = useRoute()
 

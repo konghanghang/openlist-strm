@@ -29,6 +29,8 @@ type Scheduler struct {
 	cronJobs    map[uint]cron.EntryID // mapping ID -> cron entry ID
 	mu          sync.RWMutex          // protect cronJobs map
 	notifier    *notification.MediaServerNotifier
+	running     map[string]struct{} // 正在执行的映射名
+	runningMu   sync.Mutex
 }
 
 // New creates a new scheduler
@@ -41,11 +43,19 @@ func New(cfg *config.Config, alistClient *alist.Client, generator *strm.Generato
 		cron:        cron.New(cron.WithSeconds()), // Support second-level cron expressions
 		cronJobs:    make(map[uint]cron.EntryID),
 		notifier:    notification.NewMediaServerNotifier(&cfg.MediaServer),
+		running:     make(map[string]struct{}),
 	}
 }
 
 // Start starts the scheduler
 func (s *Scheduler) Start() error {
+	// 上次进程退出时仍在运行的任务不会再完成，启动时统一标记为失败
+	if n, err := s.db.FailRunningTasks("interrupted: service restarted"); err != nil {
+		log.Printf("[Scheduler] WARNING: Failed to mark interrupted tasks: %v", err)
+	} else if n > 0 {
+		log.Printf("[Scheduler] Marked %d interrupted running tasks as failed", n)
+	}
+
 	// Load all mappings with cron expressions and register them
 	mappings, err := s.db.ListMappings()
 	if err != nil {
@@ -105,33 +115,23 @@ func (s *Scheduler) Stop() {
 }
 
 // RunAll runs all enabled mappings (from database)
-func (s *Scheduler) RunAll(ctx context.Context) error {
+// 每个映射使用独立 task_id，ctx 中的 ID 仅作为批次标识写日志；mode 非空时覆盖映射自身模式
+func (s *Scheduler) RunAll(ctx context.Context, mode string) error {
 	mappings, err := s.db.ListEnabledMappings()
 	if err != nil {
 		return fmt.Errorf("failed to list mappings: %w", err)
 	}
 
+	batchID := getTraceID(ctx)
+	log.Printf("[Batch: %s] Running %d enabled mappings, mode_override=%q", batchID, len(mappings), mode)
+
 	for _, mapping := range mappings {
-		// Parse extensions from database (comma-separated string)
-		extensions := strings.Split(mapping.Extensions, ",")
-		for i := range extensions {
-			extensions[i] = strings.TrimSpace(extensions[i])
-		}
+		taskID := uuid.New().String()
+		mappingCtx := context.WithValue(ctx, contextkeys.TraceIDKey, taskID)
+		log.Printf("[Batch: %s] Dispatch mapping=%s task_id=%s", batchID, mapping.Name, taskID)
 
-		mappingConfig := config.MappingConfig{
-			Name:         mapping.Name,
-			Source:       mapping.Source,
-			Target:       mapping.Target,
-			Extensions:   extensions,
-			Concurrent:   mapping.Concurrent,
-			Mode:         mapping.Mode,
-			STRMMode:     mapping.STRMMode,
-			ForceRefresh: mapping.ForceRefresh,
-			Enabled:      mapping.Enabled,
-		}
-
-		if err := s.RunMapping(ctx, mappingConfig); err != nil {
-			log.Printf("Failed to run mapping %s: %v", mapping.Name, err)
+		if err := s.RunMapping(mappingCtx, toMappingConfig(mapping, mode)); err != nil {
+			log.Printf("[Batch: %s] Failed to run mapping %s: %v", batchID, mapping.Name, err)
 		}
 	}
 	return nil
@@ -142,14 +142,21 @@ func (s *Scheduler) RunMapping(ctx context.Context, mapping config.MappingConfig
 	// Get trace ID from context or generate new one
 	// Get or generate task ID from context
 	var taskID string
-	if ctxTaskID := ctx.Value(contextkeys.TraceIDKey); ctxTaskID != nil {
-		taskID = ctxTaskID.(string)
+	if ctxTaskID, ok := ctx.Value(contextkeys.TraceIDKey).(string); ok && len(ctxTaskID) >= 8 {
+		taskID = ctxTaskID
 	} else {
 		taskID = uuid.New().String()
 		// Put the generated task ID back into context
 		ctx = context.WithValue(ctx, contextkeys.TraceIDKey, taskID)
 	}
 	traceID := taskID[:8] // Use first 8 chars as short trace ID
+
+	// 同一映射不允许并发执行，避免 full 模式互相删除文件
+	if !s.tryAcquire(mapping.Name) {
+		log.Printf("[TraceID: %s] Mapping %s is already running, skip", traceID, mapping.Name)
+		return fmt.Errorf("[TraceID: %s] mapping %s is already running", traceID, mapping.Name)
+	}
+	defer s.release(mapping.Name)
 
 	// Create task record
 	task := &storage.Task{
@@ -227,32 +234,63 @@ func (s *Scheduler) RunMapping(ctx context.Context, mapping config.MappingConfig
 	return nil
 }
 
-// RunMappingByName runs a mapping by name (from database)
-func (s *Scheduler) RunMappingByName(ctx context.Context, name string) error {
+// RunMappingByName runs a mapping by name (from database); mode 非空时覆盖映射自身模式
+func (s *Scheduler) RunMappingByName(ctx context.Context, name, mode string) error {
 	mapping, err := s.db.GetMappingByName(name)
 	if err != nil {
 		return fmt.Errorf("mapping not found: %s", name)
 	}
 
-	// Parse extensions from database (comma-separated string)
+	return s.RunMapping(ctx, toMappingConfig(mapping, mode))
+}
+
+// toMappingConfig 把数据库映射转换为执行配置
+func toMappingConfig(mapping *storage.Mapping, mode string) config.MappingConfig {
 	extensions := strings.Split(mapping.Extensions, ",")
 	for i := range extensions {
 		extensions[i] = strings.TrimSpace(extensions[i])
 	}
 
-	mappingConfig := config.MappingConfig{
+	if mode == "" {
+		mode = mapping.Mode
+	}
+
+	return config.MappingConfig{
 		Name:         mapping.Name,
 		Source:       mapping.Source,
 		Target:       mapping.Target,
 		Extensions:   extensions,
 		Concurrent:   mapping.Concurrent,
-		Mode:         mapping.Mode,
+		Mode:         mode,
 		STRMMode:     mapping.STRMMode,
 		ForceRefresh: mapping.ForceRefresh,
 		Enabled:      mapping.Enabled,
 	}
+}
 
-	return s.RunMapping(ctx, mappingConfig)
+// getTraceID 取 ctx 中 task_id 的前 8 位作为短 trace id
+func getTraceID(ctx context.Context) string {
+	if id, ok := ctx.Value(contextkeys.TraceIDKey).(string); ok && len(id) >= 8 {
+		return id[:8]
+	}
+	return "unknown"
+}
+
+// tryAcquire 标记映射为运行中；同一映射已在运行时返回 false
+func (s *Scheduler) tryAcquire(name string) bool {
+	s.runningMu.Lock()
+	defer s.runningMu.Unlock()
+	if _, ok := s.running[name]; ok {
+		return false
+	}
+	s.running[name] = struct{}{}
+	return true
+}
+
+func (s *Scheduler) release(name string) {
+	s.runningMu.Lock()
+	defer s.runningMu.Unlock()
+	delete(s.running, name)
 }
 
 // GetTaskStatus gets task status by task ID
@@ -280,8 +318,7 @@ func (s *Scheduler) AddCronJob(mappingID uint, mappingName, cronExpr string) err
 		log.Printf("[Scheduler] ========== Cron job TRIGGERED: mapping=%s (ID: %d) ==========", mappingName, mappingID)
 
 		// RunMappingByName will create its own TraceID and log with it
-		if err := s.RunMappingByName(context.Background(), mappingName); err != nil {
-			// Extract TraceID from error message if present
+		if err := s.RunMappingByName(context.Background(), mappingName, ""); err != nil {
 			log.Printf("[Scheduler] Scheduled task FAILED for mapping %s: %v", mappingName, err)
 		} else {
 			duration := time.Since(startTime)
@@ -296,8 +333,7 @@ func (s *Scheduler) AddCronJob(mappingID uint, mappingName, cronExpr string) err
 
 	s.cronJobs[mappingID] = entryID
 
-	// Calculate next execution time manually
-	// Support both 5-field (minute-based) and 6-field (second-based) cron expressions
+	// 计算下次执行时间，仅支持 6 字段（含秒）表达式
 	parser := cron.NewParser(cron.Second | cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow)
 	schedule, err := parser.Parse(cronExpr)
 	if err != nil {

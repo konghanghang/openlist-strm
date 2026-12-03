@@ -133,6 +133,8 @@ jobs:
         platforms: ${{ steps.meta.outputs.platforms }}
         push: true
         tags: ${{ steps.meta.outputs.tags }}
+        build-args: |
+          VERSION=${{ steps.meta.outputs.version }}
         labels: |
           org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           org.opencontainers.image.revision=${{ github.sha }}

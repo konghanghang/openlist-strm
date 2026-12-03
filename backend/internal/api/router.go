@@ -15,10 +15,11 @@ type Server struct {
 	scheduler *scheduler.Scheduler
 	db        *storage.DB
 	router    *gin.Engine
+	version   string
 }
 
 // NewServer creates a new API server
-func NewServer(cfg *config.Config, sched *scheduler.Scheduler, db *storage.DB) *Server {
+func NewServer(cfg *config.Config, sched *scheduler.Scheduler, db *storage.DB, version string) *Server {
 	// Set Gin mode
 	if cfg.Log.Level != "debug" {
 		gin.SetMode(gin.ReleaseMode)
@@ -40,6 +41,7 @@ func NewServer(cfg *config.Config, sched *scheduler.Scheduler, db *storage.DB) *
 		scheduler: sched,
 		db:        db,
 		router:    router,
+		version:   version,
 	}
 
 	s.setupRoutes()

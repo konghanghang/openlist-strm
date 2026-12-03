@@ -214,3 +214,23 @@ func TestTokenAuthMiddleware_BearerFormat(t *testing.T) {
 		t.Errorf("Status code = %v, want %v", w.Code, http.StatusOK)
 	}
 }
+
+func TestTokenAuthMiddleware_BearerPrefixOptional(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	server := &Server{cfg: &config.Config{API: config.APIConfig{Token: "test-token-123"}}}
+	router := gin.New()
+	router.Use(server.tokenAuthMiddleware())
+	router.GET("/test", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"message": "success"})
+	})
+
+	req := httptest.NewRequest("GET", "/test", nil)
+	req.Header.Set("Authorization", "Bearer test-token-123")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Errorf("Status code = %v, want %v", w.Code, http.StatusOK)
+	}
+}

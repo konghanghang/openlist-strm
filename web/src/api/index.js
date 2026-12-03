@@ -1,5 +1,28 @@
 import axios from 'axios'
 
+const TOKEN_KEY = 'api_token'
+
+// localStorage 不可用（隐私模式等）时按未配置 Token 处理
+export const getApiToken = () => {
+  try {
+    return localStorage.getItem(TOKEN_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+export const setApiToken = (token) => {
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_KEY, token)
+    } else {
+      localStorage.removeItem(TOKEN_KEY)
+    }
+  } catch {
+    // 忽略存储失败
+  }
+}
+
 const api = axios.create({
   baseURL: '/api',
   timeout: 30000
@@ -9,7 +32,7 @@ const api = axios.create({
 api.interceptors.request.use(
   config => {
     // Add API token if configured
-    const token = localStorage.getItem('api_token')
+    const token = getApiToken()
     if (token) {
       config.headers['X-API-Token'] = token
     }
@@ -28,6 +51,9 @@ api.interceptors.response.use(
     const backendMsg = error.response?.data?.error || error.response?.data?.message
     if (backendMsg) {
       error.message = backendMsg
+    }
+    if (error.response?.status === 401) {
+      error.message = 'API Token 无效或未设置，请点击右上角钥匙图标填写'
     }
     console.error('API Error:', error)
     return Promise.reject(error)

@@ -131,7 +131,7 @@ curl -X POST http://localhost:8080/api/webhook \
   -d '{"path": "/aliyun/movies/new-movie.mp4", "event": "file.upload"}'
 ```
 
-如配置了 API Token，请求需携带 `Authorization: Bearer <token>` 头。
+如配置了 API Token，请求需携带 `X-API-Token: <token>` 或 `Authorization: Bearer <token>` 头；Web UI 点击右上角钥匙图标填写 Token。
 
 详细 API 和 Webhook 用法见 [Webhook 集成指南](./deployments/WEBHOOK.md)。
 

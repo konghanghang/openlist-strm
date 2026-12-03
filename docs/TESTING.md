@@ -42,30 +42,13 @@
 
 ---
 
-#### 2. STRM Generator 模块 (`internal/strm`) ✅
+#### 2. STRM Generator 模块 (`internal/strm`)
 **文件**: `internal/strm/generator_test.go`
 
-- [x] 测试 STRM 文件生成
-  - [x] 生成单个 STRM 文件
-  - [x] 生成多个 STRM 文件（全量模式）
-  - [x] 保持目录结构
-  - [x] 处理中文文件名
-  - [x] 增量模式（跳过已存在文件）
-- [x] 测试并发生成
-  - [x] 并发数限制
-  - [x] 上下文取消
-- [x] 测试错误处理
-  - [x] Alist API 错误
-- [x] 测试工具函数
-  - [x] changeExtension
-  - [x] cleanDirectory
-
-**代码改进**:
-- 引入 `AlistClient` 接口支持 mock 测试
-- 修改 `generateSTRMFile` 返回 (created bool, error) 以正确统计跳过的文件
-
-**测试结果**: ✅ 全部通过 (10 tests, 4 subtests)
-**实际时间**: 已完成
+- [x] Alist 扫描失败时 full 模式不改动目标目录
+- [x] full 模式只删除失效 `.strm`，保留当前 `.strm` 与非 `.strm` 文件，并清理空目录
+- [x] incremental 模式不删除文件
+- [ ] 中文文件名、并发数限制、上下文取消、`http_url` 模式
 
 ---
 
@@ -177,6 +160,7 @@
   - [x] 空 Token
   - [x] X-API-Token 优先级
   - [x] Bearer 格式支持
+  - [x] Bearer 前缀可选（Token 本身不含 Bearer）
 
 **测试结果**: ✅ 全部通过 (7 tests)
 **实际时间**: 已完成
@@ -196,7 +180,7 @@
   - [ ] 全量模式
   - [ ] 记录任务状态
 - [ ] 测试 RunAll
-  - [ ] 执行所有启用的映射
+  - [x] 执行所有启用的映射（每个映射独立 task_id，mode 覆盖生效）
   - [ ] 跳过禁用的映射
 - [ ] 测试 RunMappingByName
   - [ ] 按名称查找并执行
@@ -264,7 +248,7 @@ go test -v -run TestLoadConfig ./internal/config
 
 ### 高优先级 - 核心模块
 - [x] Config 模块 (4/4) ✅
-- [x] STRM Generator 模块 (4/4) ✅
+- [ ] STRM Generator 模块 (3/4)
 - [x] Alist Client 模块 (4/4) ✅
 - [ ] Storage 模块 (0/5)
 

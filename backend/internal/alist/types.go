@@ -1,6 +1,9 @@
 package alist
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // ListRequest represents a request to list files
 type ListRequest struct {
@@ -71,9 +74,10 @@ func (f *FileItem) IsVideo(extensions []string) bool {
 		return false
 	}
 
+	// 扩展名匹配不区分大小写
 	for _, ext := range extensions {
 		if len(f.Name) > len(ext) &&
-			f.Name[len(f.Name)-len(ext)-1:] == "."+ext {
+			strings.EqualFold(f.Name[len(f.Name)-len(ext)-1:], "."+ext) {
 			return true
 		}
 	}

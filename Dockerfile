@@ -32,10 +32,12 @@ COPY backend/ ./backend/
 COPY --from=frontend-builder /app/web/dist ./backend/internal/web/dist
 
 # Build the application with build cache
+# VERSION 由 CI 传入，写入 main.version 供 /health 与 /api/status 返回
+ARG VERSION=dev
 WORKDIR /app/backend
 RUN --mount=type=cache,target=/root/.cache/go-build \
     --mount=type=cache,target=/go/pkg/mod \
-    CGO_ENABLED=1 go build -ldflags="-w -s" -trimpath -o /app/bin/openlist-strm ./cmd/server
+    CGO_ENABLED=1 go build -ldflags="-w -s -X main.version=${VERSION}" -trimpath -o /app/bin/openlist-strm ./cmd/server
 
 # Stage 3: Final runtime image
 FROM alpine:latest

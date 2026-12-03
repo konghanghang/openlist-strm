@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
@@ -119,6 +120,16 @@ func (db *DB) GetTasksByStatus(status string, limit int) ([]*Task, error) {
 	var tasks []*Task
 	err := db.DB.Where("status = ?", status).Order("created_at DESC").Limit(limit).Find(&tasks).Error
 	return tasks, err
+}
+
+// FailRunningTasks 把仍处于 running 的任务标记为 failed，返回受影响行数
+func (db *DB) FailRunningTasks(reason string) (int64, error) {
+	res := db.DB.Model(&Task{}).Where("status = ?", "running").Updates(map[string]interface{}{
+		"status":       "failed",
+		"errors":       reason,
+		"completed_at": time.Now(),
+	})
+	return res.RowsAffected, res.Error
 }
 
 // CreateUser creates a new user

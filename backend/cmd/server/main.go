@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/konghanghang/openlist-strm/internal/alist"
@@ -29,7 +30,7 @@ func main() {
 	flag.Parse()
 
 	if *showVer {
-		fmt.Printf("OpenList-STRM v%s\n", version)
+		fmt.Printf("OpenList-STRM v%s\n", strings.TrimPrefix(version, "v"))
 		os.Exit(0)
 	}
 
@@ -47,7 +48,7 @@ func main() {
 	}
 	defer logger.Close()
 
-	logger.Info.Printf("Starting OpenList-STRM v%s", version)
+	logger.Info.Printf("Starting OpenList-STRM v%s", strings.TrimPrefix(version, "v"))
 	logger.Info.Printf("Config loaded from: %s", resolvedConfigPath)
 
 	// Initialize database
@@ -96,7 +97,7 @@ func main() {
 	defer sched.Stop()
 
 	// Create API server
-	apiServer := api.NewServer(cfg, sched, db)
+	apiServer := api.NewServer(cfg, sched, db, version)
 
 	// Register Web UI routes
 	if cfg.Web.Enabled {
